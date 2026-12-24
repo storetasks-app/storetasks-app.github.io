@@ -1,0 +1,7 @@
+# Keep local-only files out of the public repo
+*.pdf
+.env
+.env.*
+node_modules/
+desktop.ini
+.DS_Store
