@@ -1,6 +1,6 @@
 // #/add: quick add. Type or dictate a sentence, check the filled-in details, save.
 import { esc, toast, backLink, go, shareText, deptColors, fmtWhen } from '../ui.js';
-import { parseTask } from '../parse.js';
+import { parseTask, defaultDue } from '../parse.js';
 import { APP_URL } from '../config.js';
 
 // "2026-12-23T15:00" (what <input type=datetime-local> uses) <-> ISO
@@ -91,6 +91,7 @@ export default {
 
     const fill = () => {
       const r = parseTask($('#add-text').value, { people: store.state.people, departments: store.state.departments });
+      if (!r.due_at) r.due_at = defaultDue(); // no date said: 5 PM today, or 9 AM tomorrow after 5
       state.fromDept = r.fromDept;
       $('#add-out').innerHTML = resultCard(store, r, ownerOpts);
       refresh();

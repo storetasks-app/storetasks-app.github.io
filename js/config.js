@@ -9,6 +9,6 @@ export const MEDIA_BUCKET = 'media';
 export const LIMITS = { photosPerTask: 6, voiceSeconds: 120, voiceCountdown: 15 };
 
 // Store phrases used by quick add (24-hour clock).
-export const STORE_HOURS = { open: '07:00', close: '21:00', tonight: '22:00', defaultDue: '17:00' };
+export const STORE_HOURS = { open: '07:00', close: '21:00', tonight: '22:00', defaultDue: '17:00', defaultDueLater: '09:00' }; // a day with no time: 5 PM if it's today, 9 AM on a later day
 
 export const ROLE_LABEL = { admin: 'Store manager', leader: 'Assistant store leader', dept_manager: 'Department manager' };

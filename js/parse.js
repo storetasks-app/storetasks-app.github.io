@@ -125,9 +125,14 @@ function extractDue(rest, now) {
   const c = findClock(rest);
   if (c) rest = cut(rest, c.hit);
   const day = d ? d.day : phrase ? { kind: 'offset', n: phrase.day } : null;
-  const minutes = c ? c.min : phrase ? toMin(phrase.time) : day ? toMin(STORE_HOURS.defaultDue) : null;
+  let minutes = c ? c.min : phrase ? toMin(phrase.time) : day ? toMin(STORE_HOURS.defaultDue) : null;
   if (minutes === null) return { rest, due: null };
-  if (day) return { rest, due: at(resolveDay(day, minutes, now), minutes).toISOString() };
+  if (day) {
+    let date = resolveDay(day, minutes, now);
+    // No time given and it lands on a later day: 9 AM, not 5 PM.
+    if (!c && !phrase && date > startOfDay(now)) { minutes = toMin(STORE_HOURS.defaultDueLater); date = resolveDay(day, minutes, now); }
+    return { rest, due: at(date, minutes).toISOString() };
+  }
   const today = at(startOfDay(now), minutes);
   return { rest, due: (today > now ? today : at(addDays(startOfDay(now), 1), minutes)).toISOString() };
 }
@@ -166,4 +171,10 @@ export function parseTask(text, { people = [], departments = [], now = new Date(
   if (!out.owner_id) missing.push('owner');
   if (!due) missing.push('due');
   return { title: cleanTitle(left), ...out, due_at: due, missing };
+}
+
+// What an empty due date starts at: 5 PM today, or 9 AM tomorrow once it's past 5 PM.
+export function defaultDue(now = new Date()) {
+  const today = at(startOfDay(now), toMin(STORE_HOURS.defaultDue));
+  return (today > now ? today : at(addDays(startOfDay(now), 1), toMin(STORE_HOURS.defaultDueLater))).toISOString();
 }

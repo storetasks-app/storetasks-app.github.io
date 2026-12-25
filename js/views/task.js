@@ -1,5 +1,6 @@
 // Task detail: #/task/<id>. Status, the ask, team updates, owner actions and history.
 import * as media from '../media.js';
+import { defaultDue } from '../parse.js';
 import { esc, deptPill, STATUS, fmtDue, dueBucket, fmtWhen, toast, sheet, go, backLink, backToList, shareText, icon, ICONS, actionMenu } from '../ui.js';
 import { APP_URL, LIMITS, ROLE_LABEL } from '../config.js';
 
@@ -86,7 +87,7 @@ function ownerHtml(t, owner) {
 function dueHtml(t, late) {
   const text = `<span class="${late ? 'late' : ''}">${esc(t.due_at ? fmtDue(t) : 'No due date')}</span>`;
   if (!C.store.can.assign) return text;
-  return `<span class="t-inline">${text}${CARET}<input type="datetime-local" data-inline="due" value="${localInput(t.due_at)}" aria-label="Change due date"></span>`;
+  return `<span class="t-inline">${text}${CARET}<input type="datetime-local" data-inline="due" value="${localInput(t.due_at || defaultDue())}" aria-label="Change due date"></span>`;
 }
 
 async function saveInline(el) {

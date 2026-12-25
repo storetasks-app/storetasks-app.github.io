@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTask } from '../js/parse.js';
+import { parseTask, defaultDue } from '../js/parse.js';
 
 // Tuesday, Dec 22 2026, 9:30 AM (phone-local time)
 const NOW = new Date(2026, 11, 22, 9, 30);
@@ -116,13 +116,13 @@ test('a leader plus a department word files the task under that department', () 
 
 test('today, tomorrow and tonight', () => {
   assert.equal(due('mop today'), '2026-12-22 17:00');
-  assert.equal(due('mop tomorrow'), '2026-12-23 17:00');
+  assert.equal(due('mop tomorrow'), '2026-12-23 09:00');
   assert.equal(due('mop tonight'), '2026-12-22 22:00');
 });
 
 test('weekday names pick the next occurrence at the default time', () => {
-  assert.equal(due('mop Friday'), '2026-12-25 17:00');
-  assert.equal(due('mop monday'), '2026-12-28 17:00');
+  assert.equal(due('mop Friday'), '2026-12-25 09:00');
+  assert.equal(due('mop monday'), '2026-12-28 09:00');
 });
 
 test('weekday that is today: today if the time is ahead, next week if not', () => {
@@ -132,14 +132,14 @@ test('weekday that is today: today if the time is ahead, next week if not', () =
 });
 
 test('"next <weekday>" is that weekday in the following Monday-to-Sunday week', () => {
-  assert.equal(due('mop next friday'), '2027-01-01 17:00');
-  assert.equal(due('mop next monday'), '2026-12-28 17:00');
+  assert.equal(due('mop next friday'), '2027-01-01 09:00');
+  assert.equal(due('mop next monday'), '2026-12-28 09:00');
   assert.equal(due('mop next tuesday 9am'), '2026-12-29 09:00');
 });
 
 test('m/d and m/d/yy dates', () => {
-  assert.equal(due('inventory 12/30'), '2026-12-30 17:00');
-  assert.equal(due('inventory 1/5'), '2027-01-05 17:00');
+  assert.equal(due('inventory 12/30'), '2026-12-30 09:00');
+  assert.equal(due('inventory 1/5'), '2027-01-05 09:00');
   assert.equal(due('inventory 3/9/27 2pm'), '2027-03-09 14:00');
 });
 
@@ -192,4 +192,14 @@ test('empty text gives an empty title and both flags', () => {
   const r = run('   ');
   assert.equal(r.title, '');
   assert.deepEqual(r.missing, ['owner', 'due']);
+});
+
+test('a day with no time: 5 PM if it is today, 9 AM on a later day', () => {
+  assert.equal(due('mop Tuesday'), '2026-12-22 17:00');                              // today, before 5
+  assert.equal(due('mop Tuesday', new Date(2026, 11, 22, 18, 0)), '2026-12-29 09:00'); // past 5: next week
+});
+
+test('an empty due date starts at 5 PM today, or 9 AM tomorrow after 5 PM', () => {
+  assert.equal(local(defaultDue(NOW)), '2026-12-22 17:00');
+  assert.equal(local(defaultDue(new Date(2026, 11, 22, 17, 30))), '2026-12-23 09:00');
 });
