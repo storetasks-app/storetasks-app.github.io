@@ -1,6 +1,6 @@
 // Task detail: #/task/<id>. Status, the ask, team updates, owner actions and history.
 import * as media from '../media.js';
-import { esc, initials, deptPill, deptColors, STATUS, fmtDue, dueBucket, fmtWhen, toast, sheet, go, backLink, backToList, shareText, icon, ICONS, actionMenu } from '../ui.js';
+import { esc, deptPill, STATUS, fmtDue, dueBucket, fmtWhen, toast, sheet, go, backLink, backToList, shareText, icon, ICONS, actionMenu } from '../ui.js';
 import { APP_URL, LIMITS, ROLE_LABEL } from '../config.js';
 
 let R = null; // screen root
@@ -33,17 +33,6 @@ function confirmSheet({ title, body, ok, danger }, onOk) {
   s.el.querySelector('[data-ok]').addEventListener('click', () => { s.close(); onOk(); });
 }
 
-// ---------- people ----------
-function avatarColors(p) {
-  if (!p) return ['#EEF0F3', '#3D3E40'];
-  return ROLE_COLORS[p.role] || deptColors(C.store.dept(p.department_id));
-}
-
-const avatar = (p) => {
-  const [bg, fg] = avatarColors(p);
-  return `<span class="av" style="background:${bg};color:${fg}">${esc(initials(p?.name))}</span>`;
-};
-
 // ---------- media pieces ----------
 const photoHtml = (u) => `<button class="t-thumb" data-act="view" data-path="${esc(u.media_path)}" aria-label="Open photo">
   <img data-thumb="${esc(u.thumb_path || u.media_path)}" alt="Photo"></button>`;
@@ -69,7 +58,8 @@ function hydrate() {
 // ---------- top and status ----------
 function headHtml(t) {
   const { can } = C.store;
-  const text = can.assign ? `<button class="icon-btn" data-act="text" aria-label="Text it to the owner">${icon(ICONS.phone, 22)}</button>` : '';
+  const owner = C.store.person(t.owner_id);
+  const text = can.assign && owner ? `<button class="btn t-textbtn" data-act="text">${icon(ICONS.phone, 18)}Text ${esc(owner.name === 'Store manager' ? 'Ziggy' : firstName(owner))}</button>` : '';
   const trash = can.admin ? `<button class="icon-btn t-trash" data-act="delete" aria-label="Delete task">${icon(ICONS.trash, 22)}</button>` : '';
   return `<div class="row">${backToList(C.role)}<span class="spacer"></span>${text}${trash}</div>`;
 }
@@ -147,9 +137,8 @@ function askHtml(t) {
   if (!t.ask_text && !media.items.length && !S.editAsk) {
     return C.store.can.assign ? `<button class="btn-text t-add-ask" data-act="edit-ask">+ Add the ask</button>` : '';
   }
-  const author = C.store.person(t.created_by);
-  return `<div class="ask"><span class="label t-ask-label">The ask</span>${askBodyHtml(t)}${media.html}
-    <span class="t-byline">${esc(author?.name || 'Someone')} · ${esc(fmtWhen(t.created_at))}</span></div>`;
+  const edit = C.store.can.assign && !S.editAsk ? `<span class="spacer"></span><button class="btn-text t-edit" data-act="edit-ask">Edit</button>` : '';
+  return `<div class="ask"><div class="row"><span class="section-title t-sec">The ask</span>${edit}</div>${askBodyHtml(t)}${media.html}</div>`;
 }
 
 // ---------- updates ----------
@@ -172,7 +161,7 @@ function updateBodyHtml(u) {
 function updateHtml(u) {
   const p = C.store.person(u.author_id);
   const tag = roleText(p) === p?.name ? '' : roleText(p);
-  return `<div class="t-update">${avatar(p)}<div class="t-upd-main">
+  return `<div class="t-update"><div class="t-upd-main">
     <div class="row t-upd-head"><b>${esc(p?.name || 'Someone')}</b>${tag ? `<span class="sub">${tag}</span>` : ''}
       <span class="sub">· ${esc(fmtWhen(u.created_at))}${u.edited_at ? ' · edited' : ''}</span><span class="spacer"></span>${updateMenuBtn(u)}</div>
     ${mediaHtml(u)}${updateBodyHtml(u)}</div></div>`;
@@ -181,14 +170,16 @@ function updateHtml(u) {
 function addBarHtml(t) {
   if (S.busy) return `<p class="muted t-progress">${esc(S.busy === 'photo' ? (S.progress || 'Uploading…') : 'Uploading…')}</p>`;
   const n = C.store.photoCount(t.id), full = n >= LIMITS.photosPerTask;
-  return `<div class="t-add"><button class="btn" data-act="photo" ${full ? 'disabled' : ''}>${icon(ICONS.camera, 20)}Photo <span class="sub">${n}/${LIMITS.photosPerTask}</span></button>
+  return `<div class="t-add"><button class="btn" data-act="photo" ${full ? 'disabled' : ''}>${icon(ICONS.camera, 20)}Photo${n >= 4 ? ` <span class="sub">${n}/${LIMITS.photosPerTask}</span>` : ''}</button>
     <button class="btn" data-act="voice">${icon(ICONS.mic, 20)}Voice</button>
     <button class="btn" data-act="note">${icon(ICONS.note, 20)}Note</button></div>`;
 }
 
 function updatesHtml(t) {
   const list = C.store.updatesFor(t.id).filter((u) => !u.is_ask);
-  return `<div><div class="section-title">Updates</div>
+  const head = `<div class="row"><span class="section-title t-sec">Updates${list.length ? ` · ${list.length}` : ''}</span><span class="spacer"></span>
+    <button class="btn-text t-edit" data-act="hist">${S.histOpen ? 'Hide history' : 'History'}</button></div>`;
+  return `<div>${head}${S.histOpen ? `<div class="t-history" data-history>${historyRows()}</div>` : ''}
     ${list.length ? `<div class="t-timeline">${list.map(updateHtml).join('')}</div>` : '<p class="muted t-empty">No updates yet.</p>'}
     ${C.store.can.work(t) ? addBarHtml(t) : ''}</div>`;
 }
@@ -264,13 +255,8 @@ const notFound = () => `<div class="screen pad stack">${backToList(C.role)}
   <h1 class="h2">Task not found</h1>
   <p class="lead">This task isn't here anymore. Done tasks are cleared the day after they're finished, and deleted tasks go to the store manager's Recently deleted.</p></div>`;
 
-function historyHtml() {
-  return `<div class="t-history"><button class="btn-text" data-act="hist">${S.histOpen ? 'Hide history' : 'Show history'}</button>
-    ${S.histOpen ? `<div data-history>${historyRows()}</div>` : ''}</div>`;
-}
-
 function pageHtml(t) {
-  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${historyHtml()}</div></div>`;
+  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}</div></div>`;
 }
 
 // ---------- actions ----------

@@ -131,7 +131,14 @@ export default {
         const p = store.person(e.target.value);
         if (p) $('#f-dept').value = p.department_id ?? '';
       }
-      if (e.target.id === 'f-dept') state.fromDept = false;
+      if (e.target.id === 'f-dept') {
+        // Picking a department hands the task to that department's manager, unless you already chose
+        // a leader or the store manager, or the owner already works there.
+        const id = Number(e.target.value), cur = store.person($('#f-owner').value);
+        const mgr = store.activePeople().find((p) => p.role === 'dept_manager' && p.department_id === id);
+        state.fromDept = false;
+        if (mgr && (!cur || (cur.role === 'dept_manager' && cur.department_id !== id))) { $('#f-owner').value = mgr.id; state.fromDept = true; }
+      }
       if (e.target.closest('#add-result')) refresh();
     };
     // Text typed or dictated into the quick-add box on the Board or List arrives here.
