@@ -3,7 +3,6 @@
 ## 2026-12-24 — Hosting under a GitHub organization [AUTO]
 
 **What:** App code lives in the free `storetasks-app` GitHub organization (repo `storetasks-app.github.io`, served at `https://storetasks-app.github.io/`). Membership is private, and commits use a neutral "Store Tasks" author.
-**Why:** Associates see the app's address in invite links. An org keeps the owner's personal GitHub account out of view. Vercel was rejected because its free plan is non-commercial.
 
 ## 2026-12-24 — Access rules live in the database [AUTO]
 
@@ -49,12 +48,11 @@
 - "IT" keeps the setup person anonymous and gives a backup for staff turnover.
 - Departments are how the team reports.
 
-## 2026-12-24 — Done tasks wait a full day; 16 real departments
+## 2026-12-24 — Done tasks wait a full day
 
 **What:**
 - The cleanup deletes Done tasks 24+ hours old, at 3 AM Eastern, so a finished task stays visible all the next day.
-- Setup now loads the store's 16 departments.
-- Assistant store leaders have no department.
+
 **Why:**
 - Nothing gets lost before someone has seen it.
 - People's names stay out of this public repo: the store manager adds them in the app.
