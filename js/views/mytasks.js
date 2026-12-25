@@ -1,7 +1,6 @@
 // "My tasks": tasks given to the signed-in person, soonest due first, done ones last.
 import { esc, fmtDue, dueBucket, statusPill, bottomNav, toast } from '../ui.js';
 import { installStrip, bindInstall } from '../install.js';
-import { APP_VERSION } from '../config.js';
 
 const byDue = (a, b) => {
   if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
@@ -58,7 +57,6 @@ function draw(root, ctx) {
     <div class="mt-body">
       ${installStrip()}
       ${mine.length ? mine.map((t) => card(store, t)).join('') : '<div class="card mt-empty">Nothing assigned to you right now.</div>'}
-      <p class="mt-version">Version ${APP_VERSION}</p>
     </div>
     ${bottomNav(ctx.role, 'my')}
   </div>`;

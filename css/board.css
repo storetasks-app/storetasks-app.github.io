@@ -59,4 +59,3 @@
 /* quick add: a real text box (keyboard mic works for dictation) */
 .quick-input { flex-grow: 1; min-width: 0; border: none; background: transparent; font-size: 16px; min-height: 44px; outline: none; color: var(--text); }
 .quick-box:focus-within { box-shadow: 0 0 0 2px var(--blue); }
-.mt-version { text-align: center; font-size: 12px; color: var(--muted); margin: 16px 0 0; }

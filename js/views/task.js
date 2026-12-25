@@ -13,7 +13,10 @@ const ROLE_COLORS = { leader: ['#EEE9FB', '#5B3FB5'], admin: ['#DCE8F6', '#124A8
 
 // ---------- small helpers ----------
 const task = () => C.store.task(C.params[0]);
-const isEditing = () => S.editAsk || S.editUpd || S.busy || S.recorder || S.sheets > 0;
+// picking: the photo library is open. Safari backgrounds the page meanwhile, and a redraw then would
+// replace the Photo button and drop the chosen photos. Expires after 2 minutes in case the picker is cancelled.
+const picking = () => S.pickingAt && Date.now() - S.pickingAt < 120000;
+const isEditing = () => S.editAsk || S.editUpd || S.busy || S.recorder || S.sheets > 0 || picking();
 const fmtDur = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const firstName = (p) => (p?.name || '').split(' ')[0];
 const draw = () => { if (R && C) screen.render(R, C); };
@@ -45,6 +48,17 @@ const mediaHtml = (u) => (u.kind === 'photo' ? photoHtml(u) : u.kind === 'voice'
 
 // Fills thumbnails and audio sources after the markup is on screen. Anything missing stays a grey box.
 function hydrate() {
+  // Each Photo button gets its own handler, so the photos still arrive even if the screen was redrawn meanwhile.
+  R.querySelectorAll('[data-photo-input]').forEach((input) => {
+    input.addEventListener('click', () => { S.pickingAt = Date.now(); });
+    input.addEventListener('cancel', () => { S.pickingAt = 0; });
+    input.addEventListener('change', () => {
+      S.pickingAt = 0;
+      const files = [...(input.files || [])];
+      input.value = '';
+      addPhotos(files);
+    });
+  });
   R.querySelectorAll('img[data-thumb]').forEach((img) => {
     img.addEventListener('error', () => img.classList.add('t-missing'));
     try { Promise.resolve(media.attachImage(img, img.dataset.thumb)).catch(() => img.classList.add('t-missing')); } catch { img.classList.add('t-missing'); }
@@ -407,10 +421,7 @@ const screen = {
     if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editAsk: false, editUpd: null, hist: null, histOpen: false });
     const t = task();
     root.onclick = onClick;
-    root.onchange = (e) => {
-      if (e.target.dataset.inline) saveInline(e.target);
-      if (e.target.matches('[data-photo-input]')) { const files = [...(e.target.files || [])]; e.target.value = ''; addPhotos(files); }
-    };
+    root.onchange = (e) => { if (e.target.dataset.inline) saveInline(e.target); };
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }
     root.innerHTML = pageHtml(t);
     hydrate();
