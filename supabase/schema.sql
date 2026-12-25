@@ -140,6 +140,15 @@ alter table public.tasks        enable row level security;
 alter table public.task_updates enable row level security;
 alter table public.activity     enable row level security;
 
+-- Table permissions for signed-in phones. The rules below then decide which rows each
+-- person may see or change. Signed-out visitors (anon) get nothing.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.departments, public.invites to authenticated;
+grant select, insert, update on public.people, public.tasks, public.task_updates to authenticated;
+grant select on public.devices, public.activity to authenticated;
+grant usage on sequence public.departments_id_seq to authenticated;
+grant execute on function public.me(), public.my_role(), public.is_member(), public.is_admin(), public.can_assign() to authenticated;
+
 -- Departments: everyone reads, admins change.
 create policy dept_read  on public.departments for select to authenticated using (public.is_member());
 create policy dept_write on public.departments for all    to authenticated using (public.is_admin()) with check (public.is_admin());
