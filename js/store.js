@@ -102,7 +102,12 @@ function subscribe() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, refreshSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'task_updates' }, refreshSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, refreshSoon)
-    .subscribe();
+    .subscribe((status) => { if (status === 'SUBSCRIBED') refreshSoon(); }); // reconnected: catch up on anything missed
+  // Phones drop the live connection while locked or in the background: catch up when the app comes back.
+  if (!subscribe.bound) {
+    subscribe.bound = true;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSoon(); });
+  }
 }
 
 // ---------------- start-up ----------------
