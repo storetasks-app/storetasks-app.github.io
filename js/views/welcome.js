@@ -45,7 +45,6 @@ export default {
           <ul class="wl-bullets">${bullets}</ul>
         </div>
         <a class="btn btn-primary btn-big wl-go" href="${href}">${label}</a>
-        <p class="muted wl-note">This invite link worked once and is now tied to this phone.</p>
       </div>`;
     root.querySelector('#install')?.addEventListener('click', () => openInstallSheet());
   }

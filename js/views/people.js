@@ -9,6 +9,7 @@ const GROUPS = [
 const ui = { adding: false };
 let currentCtx = null;
 let currentRoot = null;
+let submitting = false; // one add at a time: the keyboard's Go key and the button can both submit
 // A sheet that redraws the screen when it closes, so changes made while it was open show up.
 const openSheet = (html) => sheet(html, { onClose: () => { if (currentRoot && !currentRoot.querySelector('#a-name')?.value.trim()) draw(currentRoot, currentCtx); } });
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
@@ -61,7 +62,6 @@ function deletedHtml(store) {
     <div class="pp-group">
       <div class="label">Recently deleted tasks</div>
       <div class="card flush">${rows || '<div class="list-row"><span class="muted">Nothing deleted.</span></div>'}</div>
-      <p class="muted">Only you can delete tasks. Deleted ones wait here 30 days. Done tasks aren't here: they clear the day after they're finished.</p>
     </div>`;
 }
 
@@ -73,8 +73,7 @@ function addFormHtml(store) {
         <label class="field">Role<select id="a-role"><option value="dept_manager">Department manager</option><option value="leader">Assistant store leader</option></select></label>
         <label class="field">Department<select id="a-dept">${deptOptions(store)}</select></label>
       </div>
-      <button class="btn btn-primary btn-big" id="a-go" type="submit">Text invite to …</button>
-      <p class="muted">Opens your texting app with a one-time link. It expires in 7 days if unused.</p>
+      <button class="btn btn-primary btn-big" id="a-go" type="submit">Add person</button>
     </form>`;
 }
 
@@ -99,7 +98,7 @@ function syncAddForm(root) {
   const dept = root.querySelector('#a-dept');
   dept.disabled = leader;
   if (leader) dept.innerHTML = '<option value="">None: leaders have no department</option>';
-  root.querySelector('#a-go').textContent = `Text invite to ${root.querySelector('#a-name').value.trim() ? first(root.querySelector('#a-name').value) : '…'}`;
+  root.querySelector('#a-go').textContent = `Add ${root.querySelector("#a-name").value.trim() ? first(root.querySelector("#a-name").value) : "person"}`;
 }
 
 function bindAdd(root, { store }) {
@@ -119,19 +118,34 @@ function bindAdd(root, { store }) {
 }
 
 async function submitAdd(root, store, form) {
+  if (submitting) return;
   const name = form.querySelector('#a-name').value.trim();
   const role = form.querySelector('#a-role').value;
   if (!name) { toast('Enter a name first.'); return; }
+  const same = store.activePeople().find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (same && !confirm(`${same.name} is already on the team. Add another person with the same name?`)) return;
   const btn = form.querySelector('#a-go');
-  btn.disabled = true;
+  submitting = true; btn.disabled = true;
   try {
     const dept = form.querySelector('#a-dept').value;
     const { url } = await store.addPerson({ name, role, department_id: role === 'leader' ? null : (store.dept(dept)?.id ?? dept) });
     ui.adding = false;
     draw(root, currentCtx);
-    await shareText(inviteMsg(name, url));
-    toast(`Invite ready for ${first(name)}`);
+    inviteReadySheet(name, url);
   } catch (e) { toast(e.message); btn.disabled = false; }
+  finally { submitting = false; }
+}
+
+// The phone's share menu only opens straight from a tap, so after saving we offer a button for it.
+function inviteReadySheet(name, url) {
+  const s = sheet(`<h2 class="h2">Invite ready for ${esc(first(name))}</h2>
+    <button class="btn btn-primary btn-big" data-go>Text the invite</button>
+    <button class="btn" data-copy>Copy link</button>
+    <button class="btn btn-text" data-close>Done</button>`);
+  s.el.querySelector('[data-go]').addEventListener('click', () => shareText(inviteMsg(name, url)));
+  s.el.querySelector('[data-copy]').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy this link:', url); }
+  });
 }
 
 // ---------- invite status ----------
@@ -178,8 +192,7 @@ function bindRows(root, { store }) {
 async function resend(store, id) {
   try {
     const url = await store.resendInvite(id);
-    await shareText(inviteMsg(store.person(id).name, url));
-    toast('Invite ready');
+    inviteReadySheet(store.person(id).name, url);
   } catch (e) { toast(e.message); }
 }
 
@@ -187,7 +200,7 @@ async function resend(store, id) {
 function newPhoneSheet(store, id) {
   const name = store.person(id)?.name || 'them';
   const s = sheet(`<h2 class="h2">New phone for ${esc(name)}?</h2>
-    <p class="muted">This texts ${esc(name)} a new one-time invite. When they open it on the new phone, their old phone is signed out.</p>
+    <p class="muted">Their old phone will be signed out.</p>
     <button class="btn btn-primary btn-big" data-go>Text new invite</button>
     <button class="btn" data-close>Cancel</button>`);
   s.el.querySelector('[data-go]').addEventListener('click', () => { s.close(); resend(store, id); });

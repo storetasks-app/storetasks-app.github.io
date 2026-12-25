@@ -89,9 +89,8 @@ function statusHtml(t) {
   return `<div class="card t-card">
     <div class="kv"><span>Owner</span><span>${esc(owner?.name || 'No owner')}</span></div>
     <div class="kv"><span>Due</span><span>${esc(fmtDue(t))}</span></div>
-    <p class="muted t-pad">${mine ? 'Change the status as you go.' : `Only ${esc(owner?.name || 'the owner')}, the store manager and leaders can change this task.`}</p>
     <div class="grid3 t-pad">${btns}</div>
-    ${t.status === 'done' ? '<div class="t-done">Done. This task stays visible through tomorrow, then it\'s deleted for good, with its photos, voice notes and history.</div>' : ''}
+    ${t.status === 'done' ? '<div class="t-done">Done. Clears automatically after a day.</div>' : ''}
   </div>`;
 }
 
@@ -123,8 +122,7 @@ function askHtml(t) {
   return `<div class="ask"><div class="row"><span class="label t-ask-label">The ask</span><span class="spacer"></span>${edit}</div>
     <div class="row">${avatar(author)}<div class="t-who"><b>${esc(author?.name || 'Someone')}</b>
       <span class="sub">${esc(author ? ROLE_LABEL[author.role] : '')} · ${esc(fmtWhen(t.created_at))}</span></div></div>
-    ${askBodyHtml(t)}${askMediaHtml(t)}${askAddHtml(t)}
-    <div class="t-ask-foot">Only the store manager and assistant store leaders write or change the ask.</div></div>`;
+    ${askBodyHtml(t)}${askMediaHtml(t)}${askAddHtml(t)}</div>`;
 }
 
 // ---------- updates ----------
@@ -158,7 +156,7 @@ function addButtonsHtml(t) {
   const n = C.store.photoCount(t.id);
   const full = n >= LIMITS.photosPerTask;
   const off = S.busy ? 'disabled' : '';
-  const photoLabel = S.busy === 'photo' ? 'Uploading…' : full ? `Photo limit reached · ${n} of ${LIMITS.photosPerTask}` : `+ Photo · ${n} of ${LIMITS.photosPerTask}`;
+  const photoLabel = S.busy === 'photo' ? (S.progress || 'Uploading…') : full ? `Photo limit reached · ${n} of ${LIMITS.photosPerTask}` : `+ Photo · ${n} of ${LIMITS.photosPerTask}`;
   return `<div class="grid2 t-add">
     <button class="btn t-wide" data-act="photo" ${full || S.busy ? 'disabled' : ''}>${photoLabel}</button>
     ${full ? `<div class="t-wide t-limit">Photo limit reached. Delete one to add another.</div>` : ''}
@@ -169,22 +167,20 @@ function addButtonsHtml(t) {
 function updatesHtml(t) {
   const list = C.store.updatesFor(t.id).filter((u) => !u.is_ask);
   return `<div class="card"><div class="row"><span class="label">Updates from the team</span><span class="spacer"></span><span class="sub">${list.length}</span></div>
-    <p class="muted t-help">The task's owner, the store manager and leaders add updates. Everyone can edit or delete their own; the store manager and leaders can also remove anyone's.</p>
     ${list.map(updateHtml).join('')}${C.store.can.work(t) ? addButtonsHtml(t) : ''}</div>`;
 }
 
 // ---------- owner actions ----------
 function assignHtml(t) {
   const owner = C.store.person(t.owner_id);
-  return `<div class="stack"><div class="row t-only"><span>Only</span><span class="t-role" style="background:#124A87">Store manager</span><span class="t-role" style="background:#5B3FB5">Assistant store leaders</span></div>
+  return `<div class="stack">
     <button class="btn btn-primary btn-big" data-act="text">${icon(PHONE, 20)}Text it to ${esc(firstName(owner) || 'the owner')}</button>
     <div class="grid2"><button class="btn" data-act="reassign">Reassign</button><button class="btn" data-act="due">Change due date</button></div></div>`;
 }
 
-const adminHtml = () => `<div class="stack"><div class="row t-only"><span>Only</span><span class="t-role" style="background:#124A87">Store manager</span></div>
+const adminHtml = () => `<div class="stack">
   <button class="btn btn-danger" data-act="delete">Delete task</button></div>`;
 
-const deptNoteHtml = () => '<p class="muted">Reassigning, changing the due date and texting are for the store manager and assistant store leaders. Only the store manager can delete a task.</p>';
 
 // ---------- history ----------
 function historyLine(row) {
@@ -193,6 +189,8 @@ function historyLine(row) {
   const lines = {
     created: `${who} created it${owner ? ` for ${owner}` : ''}`,
     status: `${who} moved it to ${STATUS[row.after?.status] || 'a new status'}`,
+    reassigned: `${who} reassigned it${C.store.person(row.before?.owner_id) ? ` from ${C.store.person(row.before.owner_id).name}` : ''} to ${owner || 'no one'}`,
+    due_changed: `${who} changed the due date${row.after?.due_at ? ` to ${fmtWhen(row.after.due_at)}` : ''}`,
     edited: `${who} edited the task`, deleted: `${who} deleted the task`, restored: `${who} restored the task`,
     added_note: `${who} added a note`, added_photo: `${who} added a photo`, added_voice: `${who} added a voice note`,
     edited_update: `${who} edited an update`, removed_update: `${who} removed an update`
@@ -224,7 +222,7 @@ const notFound = () => `<div class="screen pad stack">${backLink(C.role === 'dep
 function pageHtml(t) {
   const { can } = C.store;
   return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}
-    ${can.assign ? assignHtml(t) : ''}${can.admin ? adminHtml() : ''}${C.role === 'dept_manager' ? deptNoteHtml() : ''}
+    ${can.assign ? assignHtml(t) : ''}${can.admin ? adminHtml() : ''}
     <div class="card"><div class="label t-hist-title">History</div><div data-history>${historyRows()}</div></div></div></div>`;
 }
 
@@ -250,17 +248,26 @@ function removeUpdate(id, ask) {
     async () => { await run(C.store.removeUpdate(id)); draw(); });
 }
 
+// Pick one or more photos and upload them one at a time, up to the 6-per-task limit.
 async function addPhoto(isAsk) {
   const id = task().id;
-  let file = null;
-  try { file = await media.pickPhoto(); } catch (e) { toast(e.message); return; }
-  if (!file) return;
-  S.busy = 'photo'; draw();
-  await run((async () => {
-    const { media_path, thumb_path } = await media.uploadPhoto(id, file);
-    await C.store.addUpdate({ task_id: id, kind: 'photo', media_path, thumb_path, is_ask: !!isAsk });
-  })());
-  S.busy = ''; draw();
+  const room = LIMITS.photosPerTask - C.store.photoCount(id);
+  let files = [];
+  try { files = await media.pickPhotos(); } catch (e) { toast(e.message); return; }
+  if (!files.length) return;
+  if (files.length > room) toast(`Only ${room} more photo${room === 1 ? '' : 's'} fit on this task. Adding the first ${room}.`);
+  files = files.slice(0, room);
+  S.busy = 'photo';
+  for (let i = 0; i < files.length; i++) {
+    S.progress = files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : 'Uploading…';
+    draw();
+    const ok = await run((async () => {
+      const { media_path, thumb_path } = await media.uploadPhoto(id, files[i]);
+      await C.store.addUpdate({ task_id: id, kind: 'photo', media_path, thumb_path, is_ask: !!isAsk });
+    })());
+    if (!ok) break;
+  }
+  S.busy = ''; S.progress = ''; draw();
 }
 
 function noteSheet() {
@@ -320,28 +327,24 @@ function viewPhoto(path) {
 
 const reassignees = () => C.store.activePeople().filter(() => true);
 
+// Reassign: pick a new owner. A department manager brings their department with them;
+// anyone else (leaders, admins) keeps the task in its current department.
 function reassignSheet() {
   const t = task(), { store } = C;
   const ownerOpts = reassignees().map((p) => `<option value="${esc(p.id)}" ${p.id === t.owner_id ? 'selected' : ''}>${esc(p.name)}${p.department_id ? ' · ' + esc(store.dept(p.department_id)?.name || '') : ''}</option>`).join('');
-  const deptOpts = store.state.departments.map((d) => `<option value="${esc(d.id)}" ${d.id === t.department_id ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
   const s = openSheet(`<h2 class="h2">Reassign</h2>
     <label class="field">Owner<select data-owner><option value="">No owner</option>${ownerOpts}</select></label>
-    <label class="field">Department<select data-dept><option value="">No department</option>${deptOpts}</select></label>
     <button class="btn btn-primary btn-big" data-save>Save</button><button class="btn" data-close>Cancel</button>`);
-  const owner = s.el.querySelector('[data-owner]'), dept = s.el.querySelector('[data-dept]');
+  const owner = s.el.querySelector('[data-owner]');
   if (!t.owner_id) owner.value = '';
-  if (t.department_id == null) dept.value = '';
-  owner.addEventListener('change', () => {
-    const p = store.person(reassignees().find((x) => String(x.id) === owner.value)?.id);
-    if (p?.role === 'dept_manager' && p.department_id != null) dept.value = String(p.department_id);
-  });
-  s.el.querySelector('[data-save]').addEventListener('click', () => saveReassign(s, owner.value, dept.value));
+  s.el.querySelector('[data-save]').addEventListener('click', () => saveReassign(s, owner.value));
 }
 
-async function saveReassign(s, ownerVal, deptVal) {
+async function saveReassign(s, ownerVal) {
+  const t = task();
   const owner = reassignees().find((p) => String(p.id) === ownerVal);
-  const dept = C.store.state.departments.find((d) => String(d.id) === deptVal);
-  if (await run(C.store.editTask(task().id, { owner_id: owner ? owner.id : null, department_id: dept ? dept.id : null }), 'Reassigned')) s.close();
+  const department_id = owner?.role === 'dept_manager' && owner.department_id != null ? owner.department_id : t.department_id;
+  if (await run(C.store.editTask(t.id, { owner_id: owner ? owner.id : null, department_id }), 'Reassigned')) s.close();
   draw();
 }
 

@@ -87,12 +87,20 @@ function draw(root, ctx) {
       ${topBar(store, 'Board', 'board')}
       ${chips('due', DUE_CHIPS, filters.due)}
       ${deptSelect(store, filters.dept)}
-      <div class="bd-heads"><span>${STATUS.todo}</span><span>${STATUS.doing}</span><span>${STATUS.done}</span></div>
     </div>
-    <div class="bd-lanes">${lanesHtml(store)}</div>
+    <div class="bd-lanes"></div>
     ${bottomNav(ctx.role, 'board')}
   </div>`;
-  enableDrag(root, store);
+  drawLanes(root, ctx);
+}
+
+// Filters and live updates redraw only the lanes, so the page doesn't jump or flash.
+function drawLanes(root, ctx) {
+  const box = root.querySelector('.bd-lanes');
+  if (!box) { draw(root, ctx); return; }
+  box.innerHTML = `<div class="bd-heads"><span>${STATUS.todo}</span><span>${STATUS.doing}</span><span>${STATUS.done}</span></div>${lanesHtml(ctx.store)}`;
+  root.querySelectorAll('[data-due]').forEach((b) => b.classList.toggle('on', b.dataset.due === filters.due));
+  enableDrag(root, ctx.store);
 }
 
 function loadSortable() {
@@ -112,7 +120,7 @@ function finishDrag(store, evt) {
   const moved = to !== evt.from.dataset.status;
   dragging = false;
   if (moved) store.setStatus(evt.item.dataset.id, to).catch((e) => toast(e.message));
-  else if (pendingRedraw && shown) draw(shown.root, shown.ctx);
+  else if (pendingRedraw && shown) drawLanes(shown.root, shown.ctx);
   pendingRedraw = false;
 }
 
@@ -130,10 +138,10 @@ async function enableDrag(root, store) {
 function bind(root, ctx) {
   root.onclick = (e) => {
     const c = e.target.closest('[data-due]');
-    if (c) { filters.due = c.dataset.due; draw(root, ctx); }
+    if (c) { filters.due = c.dataset.due; drawLanes(root, ctx); }
   };
   root.onchange = (e) => {
-    if (e.target.matches('[data-dept]')) { filters.dept = e.target.value; draw(root, ctx); }
+    if (e.target.matches('[data-dept]')) { filters.dept = e.target.value; drawLanes(root, ctx); }
   };
 }
 
@@ -145,6 +153,6 @@ export default {
   },
   update(root, ctx) {
     if (dragging) { pendingRedraw = true; return; }
-    draw(root, ctx);
+    drawLanes(root, ctx);
   }
 };

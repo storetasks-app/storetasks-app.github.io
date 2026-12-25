@@ -4,29 +4,25 @@ import { LIMITS } from './config.js';
 
 // ---------------- photos ----------------
 // Opens the camera or photo picker. Resolves a File, or null if the person cancels.
-export function pickPhoto() {
+// Opens the camera or photo library. Resolves with an array of chosen files ([] if cancelled).
+// No focus-based guessing: on iPhone the page regains focus while photos are still being
+// prepared, which used to look like a cancel.
+export function pickPhotos({ multiple = true } = {}) {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    input.multiple = multiple;
     input.style.display = 'none';
-    let settled = false;
-    const finish = (file) => {
-      if (settled) return;
-      settled = true;
-      window.removeEventListener('focus', onFocus);
-      input.remove();
-      resolve(file);
-    };
-    // Older browsers fire no cancel event: when the page regains focus with no file, treat it as cancelled.
-    const onFocus = () => setTimeout(() => finish(input.files?.[0] || null), 1000);
-    input.addEventListener('change', () => finish(input.files?.[0] || null));
-    input.addEventListener('cancel', () => finish(null));
-    window.addEventListener('focus', onFocus);
+    const finish = (files) => { input.remove(); resolve(files); };
+    input.addEventListener('change', () => finish([...(input.files || [])]));
+    input.addEventListener('cancel', () => finish([]));
     document.body.appendChild(input);
     input.click();
   });
 }
+
+export async function pickPhoto() { return (await pickPhotos({ multiple: false }))[0] || null; }
 
 async function decode(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }

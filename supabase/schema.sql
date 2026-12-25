@@ -290,6 +290,8 @@ begin
       when new.deleted_at is not null and old.deleted_at is null then 'deleted'
       when new.deleted_at is null and old.deleted_at is not null then 'restored'
       when new.status is distinct from old.status then 'status'
+      when new.owner_id is distinct from old.owner_id then 'reassigned'
+      when new.due_at is distinct from old.due_at then 'due_changed'
       else 'edited' end;
   else
     tid := new.task_id;

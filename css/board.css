@@ -9,9 +9,10 @@
 .seg > a { text-decoration: none; }
 
 /* ----- board ----- */
-.bd-heads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-top: 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.bd-heads { position: sticky; top: 0; z-index: 2; background: var(--bg); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 0 8px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .bd-lanes { padding: 0 16px; display: flex; flex-direction: column; }
-.lane { border-top: 1px solid var(--line); padding: 10px 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.lane + .lane { border-top: 1px solid var(--line); }
+.lane { padding: 10px 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .lane-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: start; }
 .bcol { display: flex; flex-direction: column; gap: 6px; min-height: 44px; }
 .bcard { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: var(--radius); text-decoration: none; min-height: 44px; overflow-wrap: anywhere; }

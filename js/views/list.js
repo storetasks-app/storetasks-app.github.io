@@ -43,7 +43,14 @@ function sectionHtml(store, [key, name, color], tasks) {
     <div class="card flush">${list.map((t) => rowHtml(store, t)).join('')}</div></div>`;
 }
 
+// Redraws keep the scroll position so filters and live updates don't jump the page.
 function draw(root, ctx) {
+  const y = window.scrollY;
+  paint(root, ctx);
+  window.scrollTo(0, y);
+}
+
+function paint(root, ctx) {
   const { store } = ctx;
   const base = store.openTasks().filter((t) => sameDept(t, filters.dept) && passesDue(t, filters.due));
   const shown = base.filter((t) => filters.status === 'all' || t.status === filters.status);

@@ -76,7 +76,7 @@ Routes: `#/my`, `#/board` (optional `#/board/<departmentId>` preselects that dep
 
 ## Media API (`js/media.js`)
 
-- `pickPhoto()` → `File | null`: opens the camera or photo picker
+- `pickPhotos()` → `File[]`: opens the camera or photo library, several photos allowed (`[]` if cancelled). `pickPhoto()` → `File | null` for one
 - `uploadPhoto(taskId, file)` → `{ media_path, thumb_path }`: shrinks to about 1600px JPEG (~300 KB) plus a 320px thumbnail (~30 KB), then uploads both
 - `startVoice({ onTick })` → `Promise<Recorder>`
   - `onTick(elapsedSec, remainingSec)` is called every second

@@ -39,7 +39,6 @@ const optionHtml = (opts, sel) => opts.map(([v, l]) => `<option value="${esc(v)}
 function resultCard(store, r, ownerOpts) {
   const deptOpts = [['', 'No department'], ...store.state.departments.map((d) => [d.id, d.name])];
   return `<div class="card stack" id="add-result">
-    <div class="muted">Check it, change anything, then save</div>
     <label class="field">Task<input id="f-title" value="${esc(r.title)}" maxlength="200" autocomplete="off"></label>
     <div class="stack" style="gap:10px">
       <label class="field" id="w-owner">Owner<select id="f-owner">${optionHtml(ownerOpts, r.owner_id)}</select></label>

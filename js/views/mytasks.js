@@ -55,7 +55,6 @@ function draw(root, ctx) {
     <div class="mt-body">
       ${installStrip()}
       ${mine.length ? mine.map((t) => card(store, t)).join('') : '<div class="card mt-empty">Nothing assigned to you right now.</div>'}
-      <p class="muted mt-foot">Done tasks stay here through tomorrow, then they're cleared for good, photos and all.</p>
     </div>
     ${bottomNav(ctx.role, 'my')}
   </div>`;
