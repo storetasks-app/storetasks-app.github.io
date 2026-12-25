@@ -5,3 +5,6 @@
 node_modules/
 desktop.ini
 .DS_Store
+# Kept on this computer only, not published
+README.md
+decisions.md
