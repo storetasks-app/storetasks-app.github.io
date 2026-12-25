@@ -50,7 +50,7 @@ export function filterRow(store, options, due, dept) {
 }
 
 // ---------- board ----------
-const DUE_CHIPS = [['today', 'Today'], ['week', 'This week'], ['late', 'Overdue'], ['all', 'All']];
+const DUE_CHIPS = [['all', 'All'], ['today', 'Today'], ['week', 'This week'], ['late', 'Overdue']];
 
 function passesDue(t, due) {
   if (due === 'all') return true;
