@@ -83,12 +83,13 @@ function headHtml(t) {
 
 function statusHtml(t) {
   const owner = C.store.person(t.owner_id);
+  const mine = C.store.can.work(t);
   const btns = Object.entries(STATUS).map(([k, label]) =>
-    `<button class="status-btn ${t.status === k ? 'on' : ''}" data-act="status" data-s="${k}" aria-pressed="${t.status === k}">${label}</button>`).join('');
+    `<button class="status-btn ${t.status === k ? 'on' : ''}" data-act="status" data-s="${k}" aria-pressed="${t.status === k}" ${mine ? '' : 'disabled'}>${label}</button>`).join('');
   return `<div class="card t-card">
     <div class="kv"><span>Owner</span><span>${esc(owner?.name || 'No owner')}</span></div>
     <div class="kv"><span>Due</span><span>${esc(fmtDue(t))}</span></div>
-    <p class="muted t-pad">Everyone can change the status.</p>
+    <p class="muted t-pad">${mine ? 'Change the status as you go.' : `Only ${esc(owner?.name || 'the owner')}, the store manager and leaders can change this task.`}</p>
     <div class="grid3 t-pad">${btns}</div>
     ${t.status === 'done' ? '<div class="t-done">Done. This task stays visible through tomorrow, then it\'s deleted for good, with its photos, voice notes and history.</div>' : ''}
   </div>`;
@@ -168,8 +169,8 @@ function addButtonsHtml(t) {
 function updatesHtml(t) {
   const list = C.store.updatesFor(t.id).filter((u) => !u.is_ask);
   return `<div class="card"><div class="row"><span class="label">Updates from the team</span><span class="spacer"></span><span class="sub">${list.length}</span></div>
-    <p class="muted t-help">Everyone can add updates, and edit or delete their own. The store manager and leaders can also remove anyone's.</p>
-    ${list.map(updateHtml).join('')}${addButtonsHtml(t)}</div>`;
+    <p class="muted t-help">The task's owner, the store manager and leaders add updates. Everyone can edit or delete their own; the store manager and leaders can also remove anyone's.</p>
+    ${list.map(updateHtml).join('')}${C.store.can.work(t) ? addButtonsHtml(t) : ''}</div>`;
 }
 
 // ---------- owner actions ----------

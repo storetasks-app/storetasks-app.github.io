@@ -85,6 +85,7 @@ input, select, textarea { font-size: 16px; }
 /* status buttons on a task: three across */
 .status-btn { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; font-weight: 600; font-size: 14px; color: var(--text-2); cursor: pointer; }
 .status-btn.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.status-btn[disabled] { opacity: .55; cursor: default; }
 
 /* ---------- forms ---------- */
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }

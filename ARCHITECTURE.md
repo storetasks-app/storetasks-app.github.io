@@ -54,7 +54,7 @@ Read:
 - `store.updatesFor(taskId)`: newest first, deleted left out. Includes the ask's media (`is_ask: true`)
 - `store.photoCount(taskId)`
 - `store.history(taskId)`: async, activity rows `{ action, actor_id, at, before, after }`
-- `store.can.assign`, `store.can.admin`
+- `store.can.assign`, `store.can.admin`, `store.can.work(task)`: change status and add updates (admins and leaders on any task; department managers only on tasks they own)
 
 Write (these work offline and are queued):
 - `setStatus(id, 'todo'|'doing'|'done')`

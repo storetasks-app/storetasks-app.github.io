@@ -179,7 +179,9 @@ const inviteUrl = (token) => `${APP_URL}?invite=${token}`;
 
 const can = {
   get assign() { return ['admin', 'leader'].includes(state.me?.role); },
-  get admin() { return state.me?.role === 'admin'; }
+  get admin() { return state.me?.role === 'admin'; },
+  // Change status and add updates: admins and leaders on any task, department managers only on their own.
+  work(t) { return !!t && (this.assign || t.owner_id === state.me?.person?.id); }
 };
 
 // ---------------- writes ----------------

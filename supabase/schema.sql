@@ -126,6 +126,13 @@ language sql stable as $$ select coalesce(public.my_role() = 'admin', false) $$;
 create function public.can_assign() returns boolean
 language sql stable as $$ select coalesce(public.my_role() in ('admin','leader'), false) $$;
 
+-- Can this person work on this task (change its status, add updates)?
+-- Admins and leaders: any task. Department managers: only tasks they own.
+create function public.can_work(p_task uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.can_assign() or exists (select 1 from tasks t where t.id = p_task and t.owner_id = public.me())
+$$;
+
 -- New tasks and updates are stamped with whoever made them.
 alter table public.tasks        alter column created_by set default public.me();
 alter table public.task_updates alter column author_id  set default public.me();
@@ -147,7 +154,7 @@ grant select, insert, update, delete on public.departments, public.invites to au
 grant select, insert, update on public.people, public.tasks, public.task_updates to authenticated;
 grant select on public.devices, public.activity to authenticated;
 grant usage on sequence public.departments_id_seq to authenticated;
-grant execute on function public.me(), public.my_role(), public.is_member(), public.is_admin(), public.can_assign() to authenticated;
+grant execute on function public.me(), public.my_role(), public.is_member(), public.is_admin(), public.can_assign(), public.can_work(uuid) to authenticated;
 
 -- Departments: everyone reads, admins change.
 create policy dept_read  on public.departments for select to authenticated using (public.is_member());
@@ -181,7 +188,7 @@ create policy tasks_edit on public.tasks for update to authenticated
 create policy upd_read on public.task_updates for select to authenticated
   using (public.is_member() and (deleted_at is null or author_id = public.me() or public.can_assign()));
 create policy upd_add  on public.task_updates for insert to authenticated
-  with check (public.is_member() and author_id = public.me() and (not is_ask or public.can_assign()));
+  with check (public.is_member() and author_id = public.me() and public.can_work(task_id) and (not is_ask or public.can_assign()));
 create policy upd_edit on public.task_updates for update to authenticated
   using (public.is_member() and (author_id = public.me() or public.can_assign()))
   with check (public.is_member());
@@ -207,6 +214,9 @@ begin
     raise exception 'Only the store manager can delete or restore tasks' using errcode = '42501';
   end if;
   if can_assign() then return new; end if;                        -- leaders
+  if old.owner_id is distinct from me() then
+    raise exception 'You can only update tasks assigned to you' using errcode = '42501';
+  end if;
   if (new.title, new.department_id, new.owner_id, new.due_at, new.ask_text, new.created_by)
      is distinct from
      (old.title, old.department_id, old.owner_id, old.due_at, old.ask_text, old.created_by) then

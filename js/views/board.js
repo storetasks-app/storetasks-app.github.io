@@ -56,7 +56,7 @@ function cardHtml(store, t, zoom) {
   const late = dueBucket(t) === 'o' && t.status !== 'done';
   const [bg, fg] = late ? ['var(--late-bg)', 'var(--late-fg)'] : deptColors(store.dept(t.department_id));
   const owner = store.person(t.owner_id);
-  return `<a class="bcard ${zoom ? 'zoom' : ''}" href="#/task/${esc(t.id)}" data-id="${esc(t.id)}" style="background:${bg};color:${fg};${t.status === 'done' ? 'opacity:.6' : ''}">
+  return `<a class="bcard ${zoom ? 'zoom' : ''} ${store.can.work(t) ? 'movable' : ''}" href="#/task/${esc(t.id)}" data-id="${esc(t.id)}" style="background:${bg};color:${fg};${t.status === 'done' ? 'opacity:.6' : ''}">
     <span class="bcard-title">${esc(t.title)}</span>
     <span class="bcard-meta"><span class="bcard-av">${esc(initials(owner?.name))}</span>${esc(fmtDueShort(t))}</span></a>`;
 }
@@ -120,7 +120,7 @@ async function enableDrag(root, store) {
   let Sortable;
   try { Sortable = await loadSortable(); } catch { return; }
   root.querySelectorAll('.bcol').forEach((col) => new Sortable(col, {
-    group: `lane-${col.dataset.lane}`, draggable: '.bcard', animation: 120,
+    group: `lane-${col.dataset.lane}`, draggable: '.bcard.movable', animation: 120,
     delay: 180, delayOnTouchOnly: true, touchStartThreshold: 6, ghostClass: 'bcard-ghost',
     onStart: () => { dragging = true; },
     onEnd: (evt) => finishDrag(store, evt)
