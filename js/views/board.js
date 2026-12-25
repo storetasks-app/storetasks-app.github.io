@@ -1,6 +1,7 @@
 // "Board": one swimlane per department, three status columns, drag a card to change its status.
 // Also exports the header and filter helpers that the List screen shares.
-import { esc, deptColors, fmtDueShort, dueBucket, bottomNav, icon, ICONS, toast, STATUS } from '../ui.js';
+import { esc, deptColors, fmtDueShort, dueBucket, bottomNav, icon, ICONS, toast, STATUS, passesDue } from '../ui.js';
+import { shareFrom } from './share.js';
 
 const BOARD_ICON = 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z';
 const LIST_ICON = 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01';
@@ -19,7 +20,7 @@ export const sameDept = (t, dept) => !dept || (dept === 'none' ? t.department_id
 
 export function topBar(store, title, active) {
   const share = store.can.assign
-    ? `<a class="icon-btn" href="#/share" aria-label="Share this view">${icon(ICONS.share, 22)}</a>` : '';
+    ? `<a class="icon-btn" href="#/share" data-share aria-label="Share this view">${icon(ICONS.share, 22)}</a>` : '';
   const quick = store.can.assign
     ? `<form class="quick-box" data-quick>${icon(PLUS_ICON, 20)}<input name="q" class="quick-input" placeholder="Type or dictate a task…" enterkeyhint="go" autocomplete="off" aria-label="New task"></form>` : '';
   const seg = (on, href, label, d) => `<a href="${href}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${icon(d, 16)}${label}</a>`;
@@ -51,14 +52,6 @@ export function filterRow(store, options, due, dept) {
 
 // ---------- board ----------
 const DUE_CHIPS = [['all', 'All'], ['today', 'Today'], ['week', 'This week'], ['late', 'Overdue']];
-
-function passesDue(t, due) {
-  if (due === 'all') return true;
-  const b = dueBucket(t);
-  if (due === 'late') return b === 'o';
-  if (due === 'today') return b === 'o' || b === 't';
-  return b === 'o' || b === 't' || b === 'w';
-}
 
 function cardHtml(store, t, zoom) {
   const late = dueBucket(t) === 'o' && t.status !== 'done';
@@ -145,6 +138,7 @@ async function enableDrag(root, store) {
 function bind(root, ctx) {
   bindQuick(root);
   root.onclick = (e) => {
+    if (e.target.closest('[data-share]')) shareFrom('board', filters); // Share opens with these filters
     const c = e.target.closest('[data-due]');
     if (c) { filters.due = c.dataset.due; drawLanes(root, ctx); }
   };
@@ -155,7 +149,10 @@ function bind(root, ctx) {
 
 export default {
   render(root, ctx) {
-    if (ctx.params[0]) filters.dept = String(ctx.params[0]);
+    // Live links: #/board/<dept id | none | all>/<due>
+    const [dept, due] = ctx.params;
+    if (dept) filters.dept = dept === 'all' ? '' : String(dept);
+    if (['all', 'today', 'week', 'late'].includes(due)) filters.due = due;
     bind(root, ctx);
     draw(root, ctx);
   },

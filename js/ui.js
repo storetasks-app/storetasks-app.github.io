@@ -66,6 +66,15 @@ export const fmtDue = (task, now = new Date()) => {
   return dueBucket(task, now) === 'o' ? `Overdue · ${/^[TY]/.test(day) ? day.toLowerCase() : day} ${time(d)}` : `${day} ${time(d)}`;
 };
 // Short, for board cards: "Today 4p", "Late 11a", "Thu 10a", "Done"
+// Due filter used by Board, List and Share. 'all' | 'today' (incl. late) | 'week' (incl. late) | 'late'.
+export function passesDue(t, due, now = new Date()) {
+  if (due === 'all') return true;
+  const b = dueBucket(t, now);
+  if (due === 'late') return b === 'o';
+  if (due === 'today') return b === 'o' || b === 't';
+  return b === 'o' || b === 't' || b === 'w';
+}
+
 export const fmtDueShort = (task, now = new Date()) => {
   if (task.status === 'done') return 'Done';
   if (!task.due_at) return '';

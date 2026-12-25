@@ -1,6 +1,7 @@
 // "Tasks" list: the same tasks as the Board, grouped by when they're due.
-import { esc, initials, deptColors, statusPill, fmtDue, dueBucket, bottomNav } from '../ui.js';
+import { esc, initials, deptColors, statusPill, fmtDue, dueBucket, bottomNav, passesDue } from '../ui.js';
 import { topBar, filterRow, sameDept, bindQuick } from './board.js';
+import { shareFrom } from './share.js';
 
 // Filter state lives here so it survives re-renders.
 const filters = { status: 'all', due: 'all', dept: '' };
@@ -8,13 +9,6 @@ const STATUS_TABS = [['all', 'All'], ['todo', 'To do'], ['doing', 'In progress']
 const DUE_CHIPS = [['all', 'All dates'], ['late', 'Overdue'], ['today', 'Today'], ['week', 'This week']];
 const SECTIONS = [['o', 'Overdue', true], ['t', 'Today'], ['w', 'This week'], ['l', 'Later'], ['n', 'No due date']];
 
-function passesDue(t, due) {
-  const b = dueBucket(t);
-  if (due === 'all') return true;
-  if (due === 'late') return b === 'o';
-  if (due === 'today') return b === 'o' || b === 't';
-  return b === 'o' || b === 't' || b === 'w';
-}
 
 function statusTabs(tasks) {
   const count = (k) => (k === 'all' ? tasks.length : tasks.filter((t) => t.status === k).length);
@@ -66,6 +60,7 @@ function paint(root, ctx) {
 function bind(root, ctx) {
   bindQuick(root);
   root.onclick = (e) => {
+    if (e.target.closest('[data-share]')) shareFrom('list', filters); // Share opens with these filters
     const s = e.target.closest('[data-status]');
     const c = e.target.closest('[data-due]');
     if (s) filters.status = s.dataset.status;
