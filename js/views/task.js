@@ -16,7 +16,7 @@ const task = () => C.store.task(C.params[0]);
 // picking: the photo library is open. Safari backgrounds the page meanwhile, and a redraw then would
 // replace the Photo button and drop the chosen photos. Expires after 2 minutes in case the picker is cancelled.
 const picking = () => S.pickingAt && Date.now() - S.pickingAt < 120000;
-const isEditing = () => S.editAsk || S.editUpd || S.busy || S.recorder || S.sheets > 0 || picking();
+const isEditing = () => S.editTitle || S.editAsk || S.editUpd || S.busy || S.recorder || S.sheets > 0 || picking();
 const fmtDur = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const firstName = (p) => (p?.name || '').split(' ')[0];
 const draw = () => { if (R && C) screen.render(R, C); };
@@ -88,8 +88,42 @@ function titleHtml(t) {
   const owner = C.store.person(t.owner_id);
   const late = dueBucket(t) === 'o';
   return `<div class="t-title-block">${deptPill(C.store.dept(t.department_id))}
-    <h1 class="h1 t-title">${esc(t.title)}</h1>
+    ${titleTextHtml(t)}
     <div class="sub">${ownerHtml(t, owner)} · ${dueHtml(t, late)}</div></div>`;
+}
+
+// Store manager and leaders tap the title to rename it right there. Enter or tapping away saves; Esc cancels.
+function titleTextHtml(t) {
+  if (!C.store.can.assign) return `<h1 class="h1 t-title">${esc(t.title)}</h1>`;
+  if (S.editTitle) return `<textarea class="h1 t-title t-title-edit" data-title-edit rows="1" maxlength="200" aria-label="Task name">${esc(t.title)}</textarea>`;
+  return `<h1 class="h1 t-title t-title-tap" data-act="edit-title">${esc(t.title)}</h1>`;
+}
+
+function startTitleEdit() {
+  S.editTitle = true;
+  draw();
+  const el = R.querySelector('[data-title-edit]');
+  if (!el) return;
+  const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+  fit();
+  el.focus();
+  el.setSelectionRange(el.value.length, el.value.length);
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const title = el.value.replace(/\s+/g, ' ').trim(), old = task().title;
+    S.editTitle = false;
+    if (save && title && title !== old) await run(C.store.editTask(task().id, { title }), 'Renamed');
+    else if (save && !title) toast('A task needs a name. Kept the old one.');
+    draw();
+  };
+  el.addEventListener('input', fit);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') finish(false);
+  });
+  el.addEventListener('blur', () => finish(true));
 }
 
 // Store manager and leaders tap the owner or due date to change it in place.
@@ -414,7 +448,7 @@ function onClick(e) {
     'upd-cancel': () => { S.editUpd = null; draw(); },
     view: () => viewPhoto(path),
     voice: () => voiceSheet(false), note: noteSheet,
-    text: textIt, delete: deleteTask,
+    text: textIt, delete: deleteTask, 'edit-title': startTitleEdit,
     'edit-ask': () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); }, 'item-menu': () => itemMenu(id), hist: () => { S.histOpen = !S.histOpen; draw(); }
   };
   table[act]?.();
@@ -424,7 +458,7 @@ function onClick(e) {
 const screen = {
   render(root, ctx) {
     R = root; C = ctx;
-    if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editAsk: false, editUpd: null, hist: null, histOpen: false });
+    if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editTitle: false, editAsk: false, editUpd: null, hist: null, histOpen: false });
     const t = task();
     root.onclick = onClick;
     root.onchange = (e) => { if (e.target.dataset.inline) saveInline(e.target); };
