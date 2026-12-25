@@ -9,3 +9,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.usage_report() from public, anon, authenticated;
 grant execute on function public.usage_report() to service_role;
+
+-- The nightly job's secret key also needs permission to run the cleanup itself.
+grant execute on function public.nightly_cleanup() to service_role;
