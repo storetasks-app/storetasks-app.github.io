@@ -38,9 +38,9 @@ The Supabase free tier has **no automatic backups**. Instead:
 
 ## What happens to Done tasks
 
-Done tasks are **not kept**. Each night, every task marked Done more than an hour earlier is deleted, with its updates, history, photos and voice notes. Nothing is saved.
+Done tasks are **not kept**. Each night at 3 AM Eastern, every task marked Done more than 24 hours earlier is deleted, with its updates, history, photos and voice notes. Nothing is saved.
 
-Until the cleanup runs, moving a task out of Done brings it back with nothing lost.
+A finished task stays visible through the next day. Until the cleanup runs, moving it out of Done brings it back with nothing lost.
 
 ## Who can do what
 

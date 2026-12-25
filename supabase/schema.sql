@@ -323,7 +323,8 @@ grant execute on function public.claim_invite(text) to authenticated;
 -- ───────────────────────── Nightly cleanup ─────────────────────────
 -- Run by the scheduled GitHub job with the secret key (nobody's phone can call it).
 --   1. Done tasks: delete the task, its updates and history.
---      (Waits an hour after Done, so a mis-tap can be undone first.)
+--      Waits 24 hours after Done, so a finished task stays visible through the next day
+--      and a mis-tap can be undone. (Job runs at 3 AM Eastern.)
 --   2. Tasks in Recently deleted for 30+ days, and updates deleted 30+ days ago: gone for good.
 --   3. Unused invites past their 7 days: removed.
 --   4. History older than 90 days: trimmed.
@@ -334,7 +335,7 @@ language plpgsql security definer set search_path = public as $$
 declare done_ids uuid[]; old_ids uuid[];
 begin
   select coalesce(array_agg(id), '{}') into done_ids from tasks
-   where status = 'done' and deleted_at is null and done_at < now() - interval '1 hour';
+   where status = 'done' and deleted_at is null and done_at < now() - interval '24 hours';
   select coalesce(array_agg(id), '{}') into old_ids from tasks
    where deleted_at < now() - interval '30 days';
 

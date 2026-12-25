@@ -48,3 +48,13 @@
 - Leaders assign tasks, so they need to notify people and send summaries.
 - "IT" keeps the setup person anonymous and gives a backup for staff turnover.
 - Departments are how the team reports.
+
+## 2026-12-24 — Done tasks wait a full day; 16 real departments
+
+**What:**
+- The cleanup deletes Done tasks 24+ hours old, at 3 AM Eastern, so a finished task stays visible all the next day.
+- Setup now loads the store's 16 departments.
+- Assistant store leaders have no department.
+**Why:**
+- Nothing gets lost before someone has seen it.
+- People's names stay out of this public repo: the store manager adds them in the app.
