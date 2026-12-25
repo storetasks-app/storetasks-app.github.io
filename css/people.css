@@ -1,0 +1,51 @@
+/* Share, People and Welcome screens. */
+
+/* ---------- Share ---------- */
+.sh { display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(150px + var(--safe-b)); }
+.sh-card { background: #fff; border: 1px solid var(--field); border-radius: var(--radius-card); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.sh-head { justify-content: space-between; }
+.sh-name { font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 18px; }
+.sh-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 64px; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.sh-title { font-weight: 600; }
+.sh-who { color: var(--text-2); }
+.sh-due { font-weight: 600; text-align: right; }
+.sh-empty { display: block; color: var(--muted); }
+.sh-foot { font-size: 11px; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: 8px; }
+.sh-text { background: #fff; border: 1px solid var(--field); border-radius: var(--radius-card); padding: 16px; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+.sh-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; max-width: 560px; margin: 0 auto; background: #fff; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 12px 16px calc(16px + var(--safe-b)); display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-bar .btn-primary { flex: 1 1 100%; }
+.sh-bar .btn-outline { flex: 1 1 0; }
+
+/* ---------- People ---------- */
+.pp { display: flex; flex-direction: column; gap: 14px; }
+.pp-add { display: flex; flex-direction: column; gap: 10px; border: 1.5px solid var(--blue); }
+.pp-group { display: flex; flex-direction: column; gap: 6px; }
+.pp-ghead { padding: 0 4px; }
+.pp-row { gap: 8px; }
+.pp-info { flex: 1 1 96px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pp-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.pp-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
+.pp-status { font-size: 12px; color: var(--muted); }
+.pp-status.warn { color: #7A4E06; }
+.pp-status.bad { color: var(--red); }
+.pp-btn { min-height: 44px; padding: 0 10px; flex-shrink: 0; font-size: 13px; font-weight: 500; }
+.pp-btn[hidden] { display: none; }
+.pp-lead { font-size: 14px; color: var(--text-2); }
+.pp-move { flex-wrap: wrap; }
+.pp-owner { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; padding: 0 8px; max-width: 100%; }
+.pp-all { align-self: flex-start; }
+
+/* ---------- Welcome ---------- */
+.wl { display: flex; flex-direction: column; gap: 16px; }
+.wl-hero { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.wl-h1 { font-size: 40px; line-height: 1.05; }
+.wl-hero .pill { font-size: 14px; padding: 2px 8px; }
+.wl-install { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.wl-title { font-weight: 600; font-size: 16px; }
+.wl-small { font-size: 14px; }
+.wl-list { display: flex; flex-direction: column; gap: 12px; padding: 0 4px; }
+.wl-bullets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.wl-bullet { display: flex; gap: 12px; align-items: center; font-size: 15px; }
+.wl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); flex-shrink: 0; }
+.wl-go { min-height: 56px; font-size: 17px; margin-top: 8px; }
+.wl-note { text-align: center; }

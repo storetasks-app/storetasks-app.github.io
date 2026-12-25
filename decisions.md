@@ -56,3 +56,34 @@
 **Why:**
 - Nothing gets lost before someone has seen it.
 - People's names stay out of this public repo: the store manager adds them in the app.
+
+## 2026-12-24 — App structure: plain JS modules, libraries copied into the repo [AUTO]
+
+**What:** No framework or build step. Libraries (supabase-js, SortableJS, html-to-image) are copied into `vendor/` instead of loaded from a CDN. `js/store.js` is the only file that talks to Supabase. Each screen is one module. A demo mode (`?demo=<role>`) runs on sample data.
+**Why:** GitHub Pages serves files as-is, and copied libraries keep working offline through the service worker. A single data layer keeps the access logic in one place. Demo mode allows testing every role without touching real data.
+
+## 2026-12-24 — Own quick-add parser instead of chrono-node [AUTO]
+
+**What:** A small rule-based date and name parser (`js/parse.js`, unit tested) replaces the planned chrono-node library.
+**Why:** It needs store phrases (before close, before open, tonight) and protections for three-letter names that a general library wouldn't have. It also saves about 200 KB.
+
+## 2026-12-24 — iPhone: install first, then join [AUTO]
+
+**What:** When an invite link opens in iPhone Safari, the app offers "add to home screen first, then paste the link in the app", with "just use it in Safari" as a fallback.
+**Why:** On iPhone, the home-screen app doesn't share sign-in with Safari. A one-time link claimed in Safari would leave the installed app signed out. Android shares sign-in, so it claims right away.
+
+## 2026-12-24 — Offline queue covers status and notes, not photos or voice [AUTO]
+
+**What:** Status changes and written notes made offline are queued and sent later. Photos, voice notes, new tasks and people changes need a signal, and the app says so.
+**Why:** Queuing media means storing files on the phone (IndexedDB) and retrying uploads. That's a lot of extra code for a store with Wi-Fi. It can be revisited after the pilot.
+
+## 2026-12-24 — iPhone invite: two clear choices and a one-tap paste
+
+**What:** When an invite opens in iPhone Safari, the welcome screen offers two choices: "Add to Home Screen (Recommended)" and "Use it in Safari". Choosing Home Screen copies the invite link automatically and shows 3 steps, with the Safari Share icon drawn in. On first open, the home-screen app shows a single "Paste my invite" button. If that doesn't work, there's a paste box and instructions to resend. The invite isn't used up until it's claimed, so either choice works.
+**Why:** Elisa: "make this an intuitive experience in the app and give them both options… a lot of people have iphones." Offline limits stay as logged.
+**Not built yet (proposed):** a 6-digit "move to home screen app" code for people who start in Safari and install later. Today they would need the store manager to resend their invite. Waiting on Elisa.
+
+## 2026-12-24 — No Safari-to-app move code for the pilot
+
+**What:** The 6-digit "move to the home screen app" code is skipped. Someone who starts in Safari and installs later gets a resent invite from the store manager.
+**Why:** Elisa: "Skip for now." Resending takes two taps, and the code would need a new database table and function. Revisit if resends become a hassle.

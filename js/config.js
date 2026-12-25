@@ -1,0 +1,14 @@
+// Public settings. Both values are safe to publish: the database's access
+// rules decide what anyone can see or change. The secret key never goes here.
+export const SUPABASE_URL = 'https://hwjhzqmhzwzuqyrvmpxr.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_TxUOZ5itlrI6m9jfRRHH1w_kebDo2tj';
+
+export const APP_URL = 'https://storetasks-app.github.io/';
+export const MEDIA_BUCKET = 'media';
+
+export const LIMITS = { photosPerTask: 6, voiceSeconds: 120, voiceCountdown: 15 };
+
+// Store phrases used by quick add (24-hour clock).
+export const STORE_HOURS = { open: '07:00', close: '21:00', tonight: '22:00', defaultDue: '17:00' };
+
+export const ROLE_LABEL = { admin: 'Store manager', leader: 'Assistant store leader', dept_manager: 'Department manager' };

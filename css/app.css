@@ -1,0 +1,111 @@
+/* Store Tasks: shared styles. Matches the approved prototype.
+   Screens use these classes; add screen-specific rules at the end, under a comment naming the screen. */
+
+:root {
+  --blue: #1860AE; --blue-dark: #124A87; --blue-tint: #E8F0F9; --ask-bg: #EAF1FA; --ask-border: #C9DBF0;
+  --bg: #F5F6F8; --card: #FFFFFF; --line: #E2E4E8; --line-soft: #EEF0F3; --field: #CDD1D8;
+  --text: #111111; --text-2: #3D3E40; --muted: #636466; --red: #B42318; --red-line: #F0C8C3; --late-bg: #FDE3E0; --late-fg: #8F1D12;
+  --role-admin: #124A87; --role-leader: #5B3FB5; --role-dept: #0F6E63;
+  --radius: 4px; --radius-card: 16px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text); background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); min-height: 100vh; }
+a { color: var(--blue); }
+button, input, select, textarea { font: inherit; color: inherit; }
+/* 16px+ text in form fields stops iPhone from zooming in on tap */
+input, select, textarea { font-size: 16px; }
+:focus-visible { outline: 3px solid #8DB6E6; outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- layout ---------- */
+.screen { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(96px + var(--safe-b)); }
+.pad { padding: 20px 16px calc(96px + var(--safe-b)); }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.spacer { flex-grow: 1; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.center-col { display: flex; flex-direction: column; gap: 16px; padding-top: 48px; }
+.loading { padding: 80px 20px; text-align: center; color: var(--muted); }
+
+/* ---------- type ---------- */
+.h1 { margin: 0; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 30px; line-height: 1.1; }
+.h2 { margin: 0; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 20px; }
+.lead { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
+.muted { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0; }
+.label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.sub { font-size: 14px; color: var(--muted); }
+.late { color: var(--red); }
+.brand { display: flex; align-items: center; gap: 10px; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 18px; }
+.brand-mark { width: 36px; height: 36px; border-radius: var(--radius); background: var(--blue); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; }
+
+/* ---------- surfaces ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 14px; }
+.card.flush { padding: 0 12px; }
+.ask { background: var(--ask-bg); border: 1px solid var(--ask-border); border-radius: var(--radius-card); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.list-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; min-height: 44px; border-top: 1px solid var(--line-soft); text-decoration: none; color: var(--text); }
+.list-row:first-child { border-top: none; }
+.kv { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); font-size: 15px; }
+.kv > :first-child { color: var(--muted); }
+.kv > :last-child { font-weight: 600; }
+
+/* ---------- pills and avatars ---------- */
+.pill { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: var(--text-2); white-space: nowrap; }
+.pill.role-admin { background: #DCE8F6; color: var(--blue-dark); }
+.pill.role-leader { background: #EEE9FB; color: var(--role-leader); }
+.av { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; background: #EEF0F3; color: var(--text-2); }
+.av.sm { width: 28px; height: 28px; font-size: 11px; }
+
+/* ---------- buttons (all at least 44px tall: easy to tap) ---------- */
+.btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--text); cursor: pointer; }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; font-family: Nunito, system-ui, sans-serif; font-weight: 800; }
+.btn-outline { border-color: var(--blue); color: var(--blue); }
+.btn-danger { border-color: var(--red-line); color: var(--red); }
+.btn-danger-solid { background: var(--red); border-color: var(--red); color: #fff; }
+.btn-text { border: none; background: none; color: var(--blue); padding: 0 6px; }
+.btn-text.red { color: var(--red); }
+.btn-big { min-height: 52px; font-size: 16px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; font-weight: 600; font-size: 15px; }
+
+/* segmented control: <div class="seg"><button class="on">A</button><button>B</button></div> */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: #E8EBEF; border-radius: var(--radius); padding: 3px; gap: 3px; }
+.seg > * { min-height: 38px; border: none; border-radius: var(--radius); background: transparent; font-weight: 600; font-size: 14px; color: var(--text-2); display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; cursor: pointer; }
+.seg > .on { background: #fff; color: var(--text); font-weight: 700; }
+
+/* filter chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 36px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; font-weight: 600; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* status buttons on a task: three across */
+.status-btn { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; font-weight: 600; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.status-btn.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* ---------- forms ---------- */
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input, .field select, .field textarea { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--field); padding: 0 10px; background: #fff; color: var(--text); font-weight: 500; }
+.field textarea { padding: 10px; resize: vertical; min-height: 88px; }
+.field.bad { color: var(--red); }
+.field.bad input, .field.bad select { border-color: var(--red); }
+.quick-box { min-height: 52px; border-radius: var(--radius); background: #fff; border: 1.5px solid var(--blue); display: flex; align-items: center; gap: 10px; padding: 0 14px; text-decoration: none; color: var(--muted); font-size: 15px; }
+
+/* ---------- bottom nav ---------- */
+.nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(68px + var(--safe-b)); padding-bottom: var(--safe-b); background: #fff; border-top: 1px solid var(--line); display: grid; z-index: 10; }
+.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: var(--muted); font-size: 12px; font-weight: 500; }
+.nav a.on { color: var(--blue); font-weight: 700; }
+
+/* ---------- sheets, toasts, banners ---------- */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(17, 17, 17, .45); display: flex; flex-direction: column; justify-content: flex-end; z-index: 30; }
+.sheet { background: #fff; border-radius: 16px 16px 0 0; padding: 12px 16px calc(24px + var(--safe-b)); display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow: auto; max-width: 560px; width: 100%; margin: 0 auto; }
+.sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--field); align-self: center; }
+.toast { position: fixed; left: 50%; bottom: calc(88px + var(--safe-b)); transform: translateX(-50%); background: #1F2328; color: #fff; padding: 12px 16px; border-radius: 8px; font-size: 14px; z-index: 40; max-width: 90vw; }
+.offline { position: sticky; top: 0; z-index: 20; background: #FFF6D6; color: #6B5300; font-size: 13px; padding: 8px 12px; text-align: center; border-bottom: 1px solid #EBD88F; }
+.install-strip { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: var(--radius); background: var(--blue-tint); color: var(--blue-dark); font-size: 13px; font-weight: 600; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.45; }
+
+/* ===== Screen-specific rules go below this line, one block per screen ===== */

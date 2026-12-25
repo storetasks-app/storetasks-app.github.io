@@ -1,0 +1,14 @@
+/* Install strip extras and the grey box shown when a photo can't be loaded. */
+.install-text { flex-grow: 1; }
+.install-go { height: 36px; padding: 0 12px; border-radius: var(--radius); border: none; background: var(--blue); color: #fff; font: 700 13px Nunito, system-ui, sans-serif; cursor: pointer; }
+.install-x { width: 44px; height: 44px; margin: -4px 0; border-radius: var(--radius); border: none; background: transparent; color: var(--blue-dark); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+img.media-missing { background: #E2E4E8; color: #636466; font-size: 12px; min-height: 60px; min-width: 60px; object-fit: contain; }
+
+/* iPhone invite screens (js/app.js) */
+.rec { font-size: 11px; font-weight: 700; background: rgba(255,255,255,.2); padding: 2px 8px; border-radius: 999px; font-family: system-ui, sans-serif; }
+.ios-steps svg { vertical-align: -4px; color: var(--blue); }
+.paste-manual { display: flex; flex-direction: column; gap: 10px; }
+.paste-manual[open] { display: flex; }
+.paste-manual summary { list-style: none; align-self: flex-start; }
+.paste-manual summary::-webkit-details-marker { display: none; }
+.paste-manual[open] > * + * { margin-top: 10px; }

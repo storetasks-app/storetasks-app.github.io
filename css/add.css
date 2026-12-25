@@ -1,0 +1,6 @@
+/* Quick add (#/add) */
+.add-say textarea { min-height: 88px; padding: 12px; border: 1.5px solid var(--blue); font-size: 17px; font-weight: 500; resize: none; }
+.add-warn { font-size: 12px; color: var(--red); }
+.add-warn:empty, #add-hint:empty { display: none; }
+.add-dept { font-weight: 700; }
+#add-out:empty { display: none; }
