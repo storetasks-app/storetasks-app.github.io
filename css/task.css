@@ -46,3 +46,10 @@ img.t-missing { visibility: hidden; }
 .seg > [data-s="todo"].on { background: #fff; color: var(--text); }
 .seg > [data-s="doing"].on { background: #FFF1BF; color: #6B4E00; }
 .seg > [data-s="done"].on { background: #D9F0CF; color: #24511A; }
+
+/* tap-to-edit owner and due date: the phone's own picker sits invisibly on top */
+.t-inline { position: relative; display: inline-flex; align-items: center; gap: 3px; color: var(--blue-dark); font-weight: 600; }
+.t-inline select, .t-inline input { position: absolute; inset: -8px -4px; width: calc(100% + 8px); height: calc(100% + 16px); opacity: 0; font-size: 16px; border: 0; cursor: pointer; }
+.t-caret { flex-shrink: 0; opacity: .7; }
+.t-ask-tap { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: text; }
+.t-add-ask { align-self: flex-start; padding-left: 4px; }

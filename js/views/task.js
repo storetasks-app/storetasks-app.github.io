@@ -74,19 +74,44 @@ function headHtml(t) {
   return `<div class="row">${backToList(C.role)}<span class="spacer"></span>${text}${trash}</div>`;
 }
 
-// Reassign, due date and the ask: visible for the store manager and leaders.
-function actionsHtml() {
-  if (!C.store.can.assign) return '';
-  const b = (act, ic, label) => `<button class="btn t-act" data-act="${act}">${icon(ic, 18)}${label}</button>`;
-  return `<div class="t-actions">${b('reassign', ICONS.person, 'Reassign')}${b('due', ICONS.clock, 'Due date')}${b('edit-ask', ICONS.note, 'Edit ask')}</div>`;
-}
-
 function titleHtml(t) {
   const owner = C.store.person(t.owner_id);
   const late = dueBucket(t) === 'o';
   return `<div class="t-title-block">${deptPill(C.store.dept(t.department_id))}
     <h1 class="h1 t-title">${esc(t.title)}</h1>
-    <div class="sub">${esc(owner?.name || 'No owner')} · <span class="${late ? 'late' : ''}">${esc(fmtDue(t))}</span></div></div>`;
+    <div class="sub">${ownerHtml(t, owner)} · ${dueHtml(t, late)}</div></div>`;
+}
+
+// Store manager and leaders tap the owner or due date to change it in place.
+// A see-through phone picker sits on top of the text, so it looks like plain text with a small arrow.
+const CARET = '<svg class="t-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function ownerHtml(t, owner) {
+  const name = esc(owner?.name || 'No owner');
+  if (!C.store.can.assign) return name;
+  const opts = reassignees().map((p) => `<option value="${esc(p.id)}" ${p.id === t.owner_id ? 'selected' : ''}>${esc(p.name)}${p.department_id ? ' · ' + esc(C.store.dept(p.department_id)?.name || '') : ''}</option>`).join('');
+  return `<span class="t-inline">${name}${CARET}<select data-inline="owner" aria-label="Change owner"><option value="" ${t.owner_id ? '' : 'selected'}>No owner</option>${opts}</select></span>`;
+}
+
+function dueHtml(t, late) {
+  const text = `<span class="${late ? 'late' : ''}">${esc(t.due_at ? fmtDue(t) : 'No due date')}</span>`;
+  if (!C.store.can.assign) return text;
+  return `<span class="t-inline">${text}${CARET}<input type="datetime-local" data-inline="due" value="${localInput(t.due_at)}" aria-label="Change due date"></span>`;
+}
+
+async function saveInline(el) {
+  const t = task();
+  if (el.dataset.inline === 'owner') {
+    const owner = reassignees().find((p) => String(p.id) === el.value);
+    if ((owner?.id ?? null) === (t.owner_id ?? null)) return;
+    const department_id = owner?.role === 'dept_manager' && owner.department_id != null ? owner.department_id : t.department_id;
+    await run(C.store.editTask(t.id, { owner_id: owner ? owner.id : null, department_id }), 'Reassigned');
+  } else {
+    const due_at = el.value ? new Date(el.value).toISOString() : null;
+    if (due_at === (t.due_at ? new Date(t.due_at).toISOString() : null)) return;
+    await run(C.store.editTask(t.id, { due_at }), due_at ? 'Due date updated' : 'Due date cleared');
+  }
+  draw();
 }
 
 function statusHtml(t) {
@@ -103,7 +128,10 @@ function askBodyHtml(t) {
     return `<label class="field"><span class="visually-hidden">The ask</span><textarea data-ask-edit>${esc(t.ask_text || '')}</textarea></label>
       <div class="row"><button class="btn" data-act="ask-save">Save</button><button class="btn-text" data-act="ask-cancel">Cancel</button></div>`;
   }
-  return t.ask_text ? `<p class="t-text">${esc(t.ask_text)}</p>` : '';
+  if (!t.ask_text) return '';
+  return C.store.can.assign
+    ? `<button class="t-text t-ask-tap" data-act="edit-ask" aria-label="Edit the ask">${esc(t.ask_text)}</button>`
+    : `<p class="t-text">${esc(t.ask_text)}</p>`;
 }
 
 function askMediaHtml(t) {
@@ -116,7 +144,9 @@ function askMediaHtml(t) {
 
 function askHtml(t) {
   const media = askMediaHtml(t);
-  if (!t.ask_text && !media.items.length && !S.editAsk) return '';
+  if (!t.ask_text && !media.items.length && !S.editAsk) {
+    return C.store.can.assign ? `<button class="btn-text t-add-ask" data-act="edit-ask">+ Add the ask</button>` : '';
+  }
   const author = C.store.person(t.created_by);
   return `<div class="ask"><span class="label t-ask-label">The ask</span>${askBodyHtml(t)}${media.html}
     <span class="t-byline">${esc(author?.name || 'Someone')} · ${esc(fmtWhen(t.created_at))}</span></div>`;
@@ -240,7 +270,7 @@ function historyHtml() {
 }
 
 function pageHtml(t) {
-  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${actionsHtml()}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${historyHtml()}</div></div>`;
+  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${historyHtml()}</div></div>`;
 }
 
 // ---------- actions ----------
@@ -346,43 +376,11 @@ const reassignees = () => C.store.activePeople().filter(() => true);
 
 // Reassign: pick a new owner. A department manager brings their department with them;
 // anyone else (leaders, admins) keeps the task in its current department.
-function reassignSheet() {
-  const t = task(), { store } = C;
-  const ownerOpts = reassignees().map((p) => `<option value="${esc(p.id)}" ${p.id === t.owner_id ? 'selected' : ''}>${esc(p.name)}${p.department_id ? ' · ' + esc(store.dept(p.department_id)?.name || '') : ''}</option>`).join('');
-  const s = openSheet(`<h2 class="h2">Reassign</h2>
-    <label class="field">Owner<select data-owner><option value="">No owner</option>${ownerOpts}</select></label>
-    <button class="btn btn-primary btn-big" data-save>Save</button><button class="btn" data-close>Cancel</button>`);
-  const owner = s.el.querySelector('[data-owner]');
-  if (!t.owner_id) owner.value = '';
-  s.el.querySelector('[data-save]').addEventListener('click', () => saveReassign(s, owner.value));
-}
-
-async function saveReassign(s, ownerVal) {
-  const t = task();
-  const owner = reassignees().find((p) => String(p.id) === ownerVal);
-  const department_id = owner?.role === 'dept_manager' && owner.department_id != null ? owner.department_id : t.department_id;
-  if (await run(C.store.editTask(t.id, { owner_id: owner ? owner.id : null, department_id }), 'Reassigned')) s.close();
-  draw();
-}
-
 const localInput = (iso) => {
   if (!iso) return '';
   const d = new Date(iso), p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-
-function dueSheet() {
-  const t = task();
-  const s = openSheet(`<h2 class="h2">Change due date</h2><label class="field">Due<input type="datetime-local" data-due value="${localInput(t.due_at)}"></label>
-    <button class="btn btn-primary btn-big" data-save>Save</button>${t.due_at ? '<button class="btn btn-danger" data-clear>Clear due date</button>' : ''}<button class="btn" data-close>Cancel</button>`);
-  const input = s.el.querySelector('[data-due]');
-  const apply = async (due_at) => { if (await run(C.store.editTask(t.id, { due_at }), 'Due date updated')) s.close(); draw(); };
-  s.el.querySelector('[data-save]').addEventListener('click', () => {
-    if (!input.value) { toast('Pick a date and time.'); return; }
-    apply(new Date(input.value).toISOString());
-  });
-  s.el.querySelector('[data-clear]')?.addEventListener('click', () => apply(null));
-}
 
 function deleteTask() {
   const t = task();
@@ -409,7 +407,7 @@ function onClick(e) {
     'upd-cancel': () => { S.editUpd = null; draw(); },
     view: () => viewPhoto(path),
     photo: () => addPhoto(false), voice: () => voiceSheet(false), note: noteSheet,
-    text: textIt, delete: deleteTask, reassign: reassignSheet, due: dueSheet,
+    text: textIt, delete: deleteTask,
     'edit-ask': () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); }, 'item-menu': () => itemMenu(id), hist: () => { S.histOpen = !S.histOpen; draw(); }
   };
   table[act]?.();
@@ -422,6 +420,7 @@ const screen = {
     if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editAsk: false, editUpd: null, hist: null, histOpen: false });
     const t = task();
     root.onclick = onClick;
+    root.onchange = (e) => { if (e.target.dataset.inline) saveInline(e.target); };
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }
     root.innerHTML = pageHtml(t);
     hydrate();
