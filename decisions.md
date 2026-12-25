@@ -34,3 +34,17 @@
 
 **What:** Only the admin (store manager) sees "Text it", share-a-picture and email. There's no Archive tab: Done tasks are deleted. The team is 12 leaders. Everyone sees all tasks.
 **Why:** The store manager controls what leaves the app. Finished tasks don't need browsing.
+
+## 2026-12-24 — Nothing kept after Done; leaders can share; IT admin; department rows only
+
+**What:**
+- The nightly cleanup deletes Done tasks with no summary (the `task_summaries` table was removed).
+- Assistant store leaders can share a view (picture or text summary) and use "Text it", alongside the store manager.
+- A second admin is shown only as "IT", for setup and emergencies.
+- The board's People rows view is dropped; rows are departments only.
+- Tasks can be given to anyone.
+**Why:**
+- Finished work doesn't need a record.
+- Leaders assign tasks, so they need to notify people and send summaries.
+- "IT" keeps the setup person anonymous and gives a backup for staff turnover.
+- Departments are how the team reports.

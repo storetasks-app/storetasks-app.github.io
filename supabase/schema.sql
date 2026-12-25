@@ -5,7 +5,6 @@
 -- What it creates:
 --   departments, people, devices (which phone belongs to which person),
 --   invites, tasks, task_updates (the ask's media + team updates), activity (history),
---   task_summaries (the short text record kept after a Done task is deleted),
 --   access rules (row level security), the invite-claim function, the nightly cleanup,
 --   the 6-photo / 2-minute limits, and a private "media" storage bucket.
 --
@@ -65,8 +64,8 @@ create table public.tasks (
   done_by       uuid references public.people(id) on delete set null,
   deleted_at    timestamptz           -- "Recently deleted" (kept 30 days)
 );
--- Done tasks don't stay here: the nightly cleanup copies a text summary into
--- task_summaries, then deletes the task, its updates, history, photos and voice notes.
+-- Done tasks don't stay here: the nightly cleanup deletes them, with their
+-- updates, history, photos and voice notes. Nothing is kept.
 
 -- The ask's photos/voice (is_ask = true) and everyone's updates.
 create table public.task_updates (
@@ -97,27 +96,6 @@ create table public.activity (
   at         timestamptz not null default now()
 );
 
--- What's left of a Done task: text only, no photos or voice notes.
--- Names are copied as text so they still read right after someone leaves.
-create table public.task_summaries (
-  id            bigserial primary key,
-  task_id       uuid not null,
-  title         text not null,
-  department    text,
-  owner_name    text,
-  ask_text      text,
-  notes         text,               -- the team's written updates, oldest first: "Name: text"
-  photo_count   int  not null default 0,
-  voice_count   int  not null default 0,
-  created_by    text,
-  created_at    timestamptz,
-  due_at        timestamptz,
-  done_by       text,
-  done_at       timestamptz,
-  archived_at   timestamptz not null default now()
-);
-
-create index on public.task_summaries (done_at desc);
 create index on public.tasks (status) where deleted_at is null;
 create index on public.tasks (owner_id) where deleted_at is null;
 create index on public.task_updates (task_id);
@@ -161,7 +139,6 @@ alter table public.invites      enable row level security;
 alter table public.tasks        enable row level security;
 alter table public.task_updates enable row level security;
 alter table public.activity     enable row level security;
-alter table public.task_summaries enable row level security;
 
 -- Departments: everyone reads, admins change.
 create policy dept_read  on public.departments for select to authenticated using (public.is_member());
@@ -200,9 +177,8 @@ create policy upd_edit on public.task_updates for update to authenticated
   using (public.is_member() and (author_id = public.me() or public.can_assign()))
   with check (public.is_member());
 
--- History and summaries: everyone reads. Written only by triggers and the nightly cleanup.
+-- History: everyone reads. Written only by the triggers below.
 create policy act_read on public.activity for select to authenticated using (public.is_member());
-create policy sum_read on public.task_summaries for select to authenticated using (public.is_member());
 
 -- ───────────────────────── Guard rails (triggers) ─────────────────────────
 
@@ -346,7 +322,7 @@ grant execute on function public.claim_invite(text) to authenticated;
 
 -- ───────────────────────── Nightly cleanup ─────────────────────────
 -- Run by the scheduled GitHub job with the secret key (nobody's phone can call it).
---   1. Done tasks: save a text summary, then delete the task, its updates and history.
+--   1. Done tasks: delete the task, its updates and history.
 --      (Waits an hour after Done, so a mis-tap can be undone first.)
 --   2. Tasks in Recently deleted for 30+ days, and updates deleted 30+ days ago: gone for good.
 --   3. Unused invites past their 7 days: removed.
@@ -361,22 +337,6 @@ begin
    where status = 'done' and deleted_at is null and done_at < now() - interval '1 hour';
   select coalesce(array_agg(id), '{}') into old_ids from tasks
    where deleted_at < now() - interval '30 days';
-
-  insert into task_summaries (task_id, title, department, owner_name, ask_text, notes,
-                              photo_count, voice_count, created_by, created_at, due_at, done_by, done_at)
-  select t.id, t.title, d.name, o.name, t.ask_text,
-         (select string_agg(coalesce(a.name, 'Someone') || ': ' || u.body, E'\n' order by u.created_at)
-            from task_updates u left join people a on a.id = u.author_id
-           where u.task_id = t.id and u.kind = 'note' and not u.is_ask and u.deleted_at is null),
-         (select count(*) from task_updates u where u.task_id = t.id and u.kind = 'photo' and u.deleted_at is null),
-         (select count(*) from task_updates u where u.task_id = t.id and u.kind = 'voice' and u.deleted_at is null),
-         c.name, t.created_at, t.due_at, b.name, t.done_at
-    from tasks t
-    left join departments d on d.id = t.department_id
-    left join people o on o.id = t.owner_id
-    left join people c on c.id = t.created_by
-    left join people b on b.id = t.done_by
-   where t.id = any(done_ids);
 
   return query
     select p from task_updates u, lateral (values (u.media_path), (u.thumb_path)) v(p)
@@ -409,4 +369,4 @@ create policy media_remove on storage.objects for delete to authenticated
 
 -- ───────────────────────── Live updates ─────────────────────────
 
-alter publication supabase_realtime add table public.tasks, public.task_updates, public.people, public.task_summaries;
+alter publication supabase_realtime add table public.tasks, public.task_updates, public.people;

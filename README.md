@@ -19,7 +19,7 @@ This repo holds **code only**. No task data, photos or secret keys are ever stor
 1. In Supabase, create a project (region: US East).
 2. **SQL Editor → New query:** paste all of `supabase/schema.sql`, then click **Run**.
 3. **Authentication → Sign In / Providers:** turn on **Allow anonymous sign-ins**.
-4. **SQL Editor → New query:** paste `supabase/bootstrap.sql`, click **Run**, and keep the code it shows. It's the store manager's (first admin's) invite.
+4. **SQL Editor → New query:** paste `supabase/bootstrap.sql`, click **Run**, and keep the two codes it shows: invites for the store manager and for IT (the two admins).
 
 ## Keys: which go where
 
@@ -38,23 +38,22 @@ The Supabase free tier has **no automatic backups**. Instead:
 
 ## What happens to Done tasks
 
-Done tasks are **not kept**. Each night, for every task marked Done more than an hour earlier, the cleanup:
-1. saves a short text summary in `task_summaries`: title, department, who it was for, the ask, the team's written updates, how many photos and voice notes it had, who finished it and when;
-2. deletes the task, its updates, its history, and its photo and voice files.
+Done tasks are **not kept**. Each night, every task marked Done more than an hour earlier is deleted, with its updates, history, photos and voice notes. Nothing is saved.
 
-Photos and voice notes are not kept in the summary. Until the cleanup runs, moving a task out of Done brings it back with nothing lost.
+Until the cleanup runs, moving a task out of Done brings it back with nothing lost.
 
 ## Who can do what
 
-| | Admin (store manager) | Assistant store leader | Department manager |
+| | Admin (store manager, IT) | Assistant store leader | Department manager |
 |---|---|---|---|
-| See all tasks and Done summaries | ✓ | ✓ | ✓ |
+| See all tasks | ✓ | ✓ | ✓ |
+| Be given tasks | ✓ | ✓ | ✓ |
 | Change status, add photos, notes and voice notes | ✓ | ✓ | ✓ |
 | Edit or delete their own updates | ✓ | ✓ | ✓ |
 | Add, edit and reassign tasks; write the ask | ✓ | ✓ | |
 | Remove anyone's update | ✓ | ✓ | |
 | Delete or restore tasks | ✓ | | |
-| "Text it", share a picture of a view, email | ✓ | | |
+| "Text it", share a picture or text summary of a view | ✓ | ✓ | |
 | Invite, change and remove people | ✓ | | |
 
 Limits: 6 photos per task (the ask included); voice notes up to 2:00. Both are enforced by the database as well as the app.
