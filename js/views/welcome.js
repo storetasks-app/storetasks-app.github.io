@@ -1,24 +1,13 @@
-// #/welcome: shown once after someone claims their invite.
-import { esc, deptPill, icon } from '../ui.js';
+// #/welcome: shown once after someone claims their invite. A short note from the store manager,
+// the "put it on your home screen" card, then one button to the person's home screen.
+import { esc, icon } from '../ui.js';
 import { openInstallSheet, isStandalone } from '../install.js';
-
-const BULLETS = {
-  dept_manager: ['See every department\'s tasks', 'Mark yours In progress or Done', 'Add a photo, note or voice note'],
-  leader: ['Add and assign tasks', 'Text people and share a department\'s list', 'Add updates to any task'],
-  admin: ['Add and assign tasks', 'Text people and share a department\'s list', 'Add updates to any task', 'Invite and remove people']
-};
 
 const firstName = (name) => {
   const n = String(name || '').trim();
   if (n === 'Store manager') return 'Ziggy';
   return !n || n === 'IT' ? 'there' : n.split(/\s+/)[0];
 };
-
-function intro(role, dept) {
-  if (role === 'dept_manager') return `Your store manager added you as the ${deptPill(dept)} department manager. Your tasks will show up here.`;
-  if (role === 'leader') return 'Your store manager added you as an assistant store leader.';
-  return 'You\'re an admin: you can add tasks, invite people and manage the team.';
-}
 
 const installCard = () => (isStandalone ? '' : `
   <div class="card wl-install">
@@ -28,22 +17,18 @@ const installCard = () => (isStandalone ? '' : `
   </div>`);
 
 export default {
-  render(root, { store, role, me }) {
-    const bullets = (BULLETS[role] || BULLETS.leader).map((b) => `<li class="wl-bullet"><span class="wl-dot"></span>${esc(b)}</li>`).join('');
-    const dept = store.dept(me.department_id);
-    const [href, label] = role === 'dept_manager' ? ['#/my', 'See my tasks'] : ['#/board', 'Go to the board'];
+  render(root, { role, me }) {
+    // Same place app.js treats as home: My tasks for department managers, Inbox for everyone else.
+    const [href, label] = role === 'dept_manager' ? ['#/my', 'See my tasks'] : ['#/inbox', 'Go to Inbox'];
     root.innerHTML = `
       <div class="screen pad wl">
         <div class="brand"><span class="brand-mark">✓</span>Store Tasks</div>
         <div class="wl-hero">
-          <h1 class="h1 wl-h1">Hi ${esc(firstName(me.name))},<br>you're in.</h1>
-          <p class="lead">${intro(role, dept)}</p>
+          <h1 class="h1 wl-h1">Hi ${esc(firstName(me.name))},</h1>
+          <p class="wl-msg">glad to have you on my team! Thank you for joining our new communication tool. Looking forward to working together!</p>
+          <p class="wl-sign">— Ziggy</p>
         </div>
         ${installCard()}
-        <div class="wl-list">
-          <div class="label">What you can do</div>
-          <ul class="wl-bullets">${bullets}</ul>
-        </div>
         <a class="btn btn-primary btn-big wl-go" href="${href}">${label}</a>
       </div>`;
     root.querySelector('#install')?.addEventListener('click', () => openInstallSheet());
