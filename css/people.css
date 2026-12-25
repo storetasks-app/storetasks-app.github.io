@@ -41,6 +41,10 @@
 .wl-hero .pill { font-size: 14px; padding: 2px 8px; }
 .wl-msg { margin: 0; font-size: 19px; line-height: 1.5; color: var(--text-2); }
 .wl-sign { margin: 0; font-size: 17px; font-weight: 600; color: var(--blue-dark); }
+.wl > .wl-bullets .wl-bullet { align-items: flex-start; line-height: 1.4; }
+.wl > .wl-bullets .wl-dot { margin-top: 7px; }
+.wl > .wl-bullets { border-top: 1px solid var(--line); padding: 18px 4px 0; }
+.wl-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
 .wl-install { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .wl-title { font-weight: 600; font-size: 16px; }
 .wl-small { font-size: 14px; }

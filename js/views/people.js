@@ -136,6 +136,7 @@ async function submitAdd(store, form, s) {
 // The phone's share menu only opens straight from a tap, so after saving we offer a button for it.
 // Tapping outside doesn't close it; skipping takes a deliberate "I'll text later".
 function inviteReadySheet(name, url) {
+  url += `&n=${encodeURIComponent(first(name))}`; // the iPhone first screen greets them by name
   const s = sheet(`<h2 class="h2">Text ${esc(first(name))} their invite</h2>
     <button class="btn btn-primary btn-big" data-go>Text invite</button>
     <button class="btn" data-copy>Copy link</button>

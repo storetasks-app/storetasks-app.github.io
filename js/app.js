@@ -7,6 +7,7 @@
 
 import { store } from './store.js';
 import { esc, toast, navBadge } from './ui.js';
+import { welcomeNote } from './views/welcome.js';
 
 const root = document.getElementById('app');
 const ROUTES = {
@@ -99,14 +100,20 @@ function signedOutScreen() {
 
 // iPhone home-screen apps don't share sign-in with Safari. The invite isn't used up until it's
 // claimed, so we offer two choices: install first (recommended), or just use Safari.
+// The store manager's welcome note goes here, on the first screen, so the #/welcome screen is skipped later.
+// The first name comes from the link (&n=, added by the People screen); older links say "Hi there".
 function iosSetup(token) {
   const link = `${location.origin}${location.pathname}?invite=${token}`;
-  screen('Welcome to Store Tasks', `
-    <p class="lead">How do you want to use it?</p>
-    <button class="btn btn-primary btn-big" id="home">Add to Home Screen <span class="rec">Recommended</span></button>
-    <p class="muted">Opens like a regular app. Takes about 20 seconds.</p>
-    <button class="btn btn-outline btn-big" id="here">Use it in Safari</button>
-    <p class="muted">Works right away, but you’d open it from this text each time.</p>`);
+  const first = (new URLSearchParams(location.search).get('n') || '').trim().slice(0, 30) || 'there';
+  root.innerHTML = `
+    <div class="screen pad wl">
+      <div class="brand"><span class="brand-mark">✓</span>Store Tasks</div>
+      ${welcomeNote(first)}
+      <div class="wl-buttons">
+        <button class="btn btn-primary btn-big" id="home">Add to Home Screen <span class="rec">Recommended</span></button>
+        <button class="btn btn-outline btn-big" id="here">Use it in Safari</button>
+      </div>
+    </div>`;
   root.querySelector('#home').addEventListener('click', async () => {
     let copied = true;
     try { await navigator.clipboard.writeText(link); } catch { copied = false; }
@@ -135,7 +142,8 @@ async function claim(token) {
   screen('Joining…', '<p class="muted">One moment.</p>');
   try {
     await store.claimInvite(token);
-    history.replaceState(null, '', location.pathname + '#/welcome');
+    // iPhone people already saw the welcome note on the first screen (iosSetup), so they go straight home.
+    history.replaceState(null, '', location.pathname + (isIOS ? home() : '#/welcome'));
     route();
   } catch (e) {
     screen('That link didn’t work', `<p class="lead">${esc(e.message)}</p>`);
