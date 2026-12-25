@@ -17,6 +17,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); min-height: 100vh; }
+/* Stop the iPhone "bounce" past the top or bottom of a page, which dragged the bottom nav with it */
+html, body { overscroll-behavior-y: none; }
 /* iPhone: the page draws under the clock and status bar (viewport-fit=cover), so leave that space at the top */
 body { padding-top: env(safe-area-inset-top, 0px); }
 a { color: var(--blue); }
