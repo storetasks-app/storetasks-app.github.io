@@ -48,8 +48,7 @@ function resultCard(store, r, ownerOpts) {
       <label class="field" id="w-owner">Owner<select id="f-owner">${optionHtml(ownerOpts, r.owner_id)}</select></label>
       <label class="field" id="w-due">Due<input id="f-due" type="datetime-local" value="${esc(toLocalInput(r.due_at))}"></label>
     </div>
-    <button type="button" class="btn-text add-change" id="add-dept-link">Change department</button>
-    <label class="field" id="w-dept" hidden>Department<select id="f-dept" class="add-dept">${optionHtml(deptOpts, r.department_id)}</select></label>
+    <label class="field" id="w-dept">Department<select id="f-dept" class="add-dept">${optionHtml(deptOpts, r.department_id)}</select></label>
     <label class="field">Details for the ask (optional)<textarea id="f-ask" rows="3" placeholder="Anything they should know"></textarea></label>
     <div class="muted" id="add-hint"></div>
     <div class="add-warn" id="add-warn"></div>
@@ -121,7 +120,6 @@ export default {
     root.onclick = (e) => {
       const ex = e.target.closest('[data-ex]');
       if (ex) { $('#add-text').value = exs[+ex.dataset.ex]; fill(); }
-      else if (e.target.closest('#add-dept-link')) { $('#w-dept').hidden = false; e.target.closest('#add-dept-link').hidden = true; }
       else if (e.target.closest('#add-run')) fill();
       else if (e.target.closest('#add-save-text')) save(true);
       else if (e.target.closest('#add-save')) save(false);
