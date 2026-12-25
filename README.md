@@ -54,6 +54,7 @@ Photos and voice notes are not kept in the summary. Until the cleanup runs, movi
 | Add, edit and reassign tasks; write the ask | ✓ | ✓ | |
 | Remove anyone's update | ✓ | ✓ | |
 | Delete or restore tasks | ✓ | | |
+| "Text it", share a picture of a view, email | ✓ | | |
 | Invite, change and remove people | ✓ | | |
 
 Limits: 6 photos per task (the ask included); voice notes up to 2:00. Both are enforced by the database as well as the app.

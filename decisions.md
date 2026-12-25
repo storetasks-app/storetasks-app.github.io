@@ -29,3 +29,8 @@
 
 **What:** A nightly job (instead of weekly) runs `nightly_cleanup()`. For tasks Done more than an hour earlier, it copies a text summary into `task_summaries`, then deletes the task, updates, history and media files. Replaces "strip media after 14 days, archive the task".
 **Why:** There's no need to store completed work beyond a record of it. The one-hour wait and overnight timing let someone undo a mis-tapped Done. Storage use drops to only open tasks' photos.
+
+## 2026-12-24 — Sharing is store-manager only; no Archive tab
+
+**What:** Only the admin (store manager) sees "Text it", share-a-picture and email. There's no Archive tab: Done tasks are deleted. The team is 12 leaders. Everyone sees all tasks.
+**Why:** The store manager controls what leaves the app. Finished tasks don't need browsing.
