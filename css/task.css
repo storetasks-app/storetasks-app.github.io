@@ -66,3 +66,5 @@ img.t-missing { visibility: hidden; }
 .t-photo-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; z-index: 1; }
 .t-photo.t-disabled { opacity: .45; pointer-events: none; }
 .t-debug { margin: 8px 0 0; padding: 10px; background: #fff; border: 1px dashed var(--muted); border-radius: var(--radius); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.t-tests { display: grid; gap: 8px; margin-top: 16px; }
+.t-test { min-height: 40px; font-size: 13px; border: 1px dashed var(--muted); }

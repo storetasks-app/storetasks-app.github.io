@@ -25,8 +25,37 @@ function dbg(msg) {
   if (box) box.textContent = LOG.slice(-25).join('\n');
 }
 const describe = (el) => el ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}` : 'nothing';
+// Three ways of asking for photos, to see which one Safari hands over. Each logs only; nothing is uploaded.
+const TESTS = [
+  ['A', 'Images, several', 'accept="image/*" multiple'],
+  ['B', 'Images, one', 'accept="image/*"'],
+  ['C', 'Any file', '']
+];
 function debugBoxHtml() {
-  return DEBUG ? `<pre id="st-debug" class="t-debug">${esc(LOG.slice(-25).join('\n') || 'Photo checker on. Tap Photo.')}</pre>` : '';
+  if (!DEBUG) return '';
+  const btns = TESTS.map(([k, label, attrs]) => `<span class="btn t-photo t-test">${k}: ${label}<input type="file" ${attrs} class="t-photo-input" data-test="${k}"></span>`).join('');
+  return `<div class="t-tests">${btns}</div><pre id="st-debug" class="t-debug">${esc(LOG.slice(-25).join('\n') || 'Photo checker on. Tap Photo, or try A, B and C.')}</pre>`;
+}
+function debugTests() {
+  if (!DEBUG) return;
+  R.querySelectorAll('[data-test]').forEach((input) => {
+    const k = input.dataset.test;
+    input.addEventListener('click', () => { S.pickingAt = Date.now(); dbg(`${k}: tapped`); watchLate(input, k); });
+    input.addEventListener('cancel', () => { S.pickingAt = 0; dbg(`${k}: closed with nothing`); });
+    input.addEventListener('input', () => dbg(`${k}: input event, ${input.files?.length || 0} file(s)`));
+    input.addEventListener('change', () => {
+      S.pickingAt = 0;
+      const f = [...(input.files || [])];
+      dbg(`${k}: GOT ${f.length}: ${f.map((x) => `${x.name} ${x.type || 'no type'} ${Math.round(x.size / 1024)} KB`).join(', ')}`);
+      input.value = '';
+    });
+  });
+}
+// If Safari is slow converting the photo, it may arrive late: check the box a few times after returning.
+function watchLate(input, k) {
+  const check = (sec) => setTimeout(() => dbg(`${k}: after ${sec}s, box holds ${input.files?.length || 0} file(s)${document.body.contains(input) ? '' : ' (button was replaced)'}`), sec * 1000);
+  const onVisible = () => { if (document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', onVisible); [1, 4, 10].forEach(check); };
+  document.addEventListener('visibilitychange', onVisible);
 }
 function debugWatch() {
   if (!DEBUG || debugWatch.on) return;
@@ -86,7 +115,8 @@ const mediaHtml = (u) => (u.kind === 'photo' ? photoHtml(u) : u.kind === 'voice'
 function hydrate() {
   // Each Photo button gets its own handler, so the photos still arrive even if the screen was redrawn meanwhile.
   R.querySelectorAll('[data-photo-input]').forEach((input) => {
-    input.addEventListener('click', () => { S.pickingAt = Date.now(); dbg('Photo box tapped: library should open'); });
+    input.addEventListener('click', () => { S.pickingAt = Date.now(); dbg('Photo box tapped: library should open'); if (DEBUG) watchLate(input, 'Photo'); });
+    input.addEventListener('input', () => dbg(`Photo: input event, ${input.files?.length || 0} file(s)`));
     input.addEventListener('cancel', () => { S.pickingAt = 0; dbg('Library closed with no photo'); });
     input.addEventListener('change', () => {
       S.pickingAt = 0;
@@ -468,7 +498,7 @@ const screen = {
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }
     root.innerHTML = pageHtml(t);
     hydrate();
-    debugWatch(); debugInspect();
+    debugWatch(); debugInspect(); debugTests();
     loadHistory(t.id);
   },
   // Live updates: never redraw while someone is typing, recording or has a sheet open.
