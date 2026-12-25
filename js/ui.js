@@ -94,12 +94,13 @@ export function toast(msg, ms = 2600) {
 }
 
 // Opens a bottom sheet. `html` is trusted markup you built with esc(). Returns { el, close }.
-export function sheet(html, { onClose } = {}) {
+// sticky: tapping outside doesn't close it (only a [data-close] button does).
+export function sheet(html, { onClose, sticky = false } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-backdrop';
   wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-handle"></div>${html}</div>`;
   const close = () => { wrap.remove(); onClose?.(); };
-  wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+  wrap.addEventListener('click', (e) => { if ((e.target === wrap && !sticky) || e.target.closest('[data-close]')) close(); });
   document.body.appendChild(wrap);
   return { el: wrap.querySelector('.sheet'), close };
 }

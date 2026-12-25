@@ -132,15 +132,21 @@ async function submitAdd(store, form, s) {
   finally { submitting = false; }
 }
 
+// Step 2 of adding someone (and of Text invite / New phone): send the link.
 // The phone's share menu only opens straight from a tap, so after saving we offer a button for it.
+// Tapping outside doesn't close it; skipping takes a deliberate "I'll text later".
 function inviteReadySheet(name, url) {
-  const s = sheet(`<h2 class="h2">Invite ready for ${esc(first(name))}</h2>
-    <button class="btn btn-primary btn-big" data-go>Text the invite</button>
+  const s = sheet(`<h2 class="h2">Text ${esc(first(name))} their invite</h2>
+    <button class="btn btn-primary btn-big" data-go>Text invite</button>
     <button class="btn" data-copy>Copy link</button>
-    <button class="btn btn-text" data-close>Done</button>`);
-  s.el.querySelector('[data-go]').addEventListener('click', () => shareText(inviteMsg(name, url)));
+    <button class="btn btn-text" data-close>I'll text later</button>`, { sticky: true });
+  const later = s.el.querySelector('[data-close]');
+  s.el.querySelector('[data-go]').addEventListener('click', async () => {
+    if (await shareText(inviteMsg(name, url))) { s.close(); toast(`Invite sent to ${first(name)}`); }
+  });
   s.el.querySelector('[data-copy]').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy this link:', url); }
+    later.textContent = 'Done';
   });
 }
 
@@ -150,7 +156,7 @@ function inviteStatus(inv, now = Date.now()) {
   if (!inv) return null;
   if (inv.claimed_at) return { text: 'Joined', cls: '', joined: true };
   const left = Math.ceil((new Date(inv.expires_at) - now) / DAY);
-  if (left > 0) return { text: `Invite sent · ${left} day${left === 1 ? '' : 's'} left`, cls: 'warn' };
+  if (left > 0) return { text: `Invite ready · ${left} day${left === 1 ? '' : 's'} left`, cls: 'warn' };
   return { text: 'Invite expired', cls: 'bad' };
 }
 
@@ -183,7 +189,7 @@ function personMenu(store, id, me) {
   const joined = !!latestInvite.get(id)?.claimed_at;
   const items = [
     joined ? { label: 'New phone', icon: ICONS.phone, onClick: () => newPhoneSheet(store, id) }
-      : { label: 'Resend invite', icon: ICONS.share, onClick: () => resend(store, id) },
+      : { label: 'Text invite', icon: ICONS.share, onClick: () => resend(store, id) },
     { label: 'Edit', icon: ICONS.note, onClick: () => editSheet(store, id) }
   ];
   if (id !== me.id) items.push({ label: 'Remove', icon: ICONS.trash, red: true, onClick: () => removeSheet(store, id) });

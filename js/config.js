@@ -1,7 +1,7 @@
 // Public settings. Both values are safe to publish: the database's access
 // rules decide what anyone can see or change. The secret key never goes here.
 // Not shown in the app for now (Elisa, Dec 25). Bump together with VERSION in sw.js (a test checks they match).
-export const APP_VERSION = 24;
+export const APP_VERSION = 25;
 
 export const SUPABASE_URL = 'https://hwjhzqmhzwzuqyrvmpxr.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_TxUOZ5itlrI6m9jfRRHH1w_kebDo2tj';
