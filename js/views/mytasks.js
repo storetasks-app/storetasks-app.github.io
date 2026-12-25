@@ -1,6 +1,7 @@
 // "My tasks": tasks given to the signed-in person, soonest due first, done ones last.
-import { esc, fmtDue, dueBucket, statusPill, bottomNav, toast } from '../ui.js';
+import { esc, fmtDue, dueBucket, statusPill, bottomNav, toast, icon } from '../ui.js';
 import { installStrip, bindInstall } from '../install.js';
+import { parseTask, defaultDue } from '../parse.js';
 
 const byDue = (a, b) => {
   if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
@@ -43,6 +44,27 @@ function greeting(me) {
   return `Hi ${esc(String(me.name || '').trim().split(/\s+/)[0] || 'there')}`;
 }
 
+// Store manager and leaders: a box to add a task for themselves. "Order bags Friday 3pm" saves
+// right away, owned by me, due when said (or the usual default), with the department if one is named.
+const quickBox = (store) => (store.can.assign
+  ? `<form class="quick-box" data-mine>${icon('M12 5v14M5 12h14', 20)}<input name="q" class="quick-input" placeholder="Add a task for me…" enterkeyhint="done" autocomplete="off" aria-label="New task for me"></form>` : '');
+
+async function addMine(form, ctx) {
+  const text = form.q.value.trim();
+  if (!text) return;
+  const r = parseTask(text, { departments: ctx.store.state.departments });
+  const title = r.title || text;
+  form.q.disabled = true;
+  try {
+    await ctx.store.createTask({ title, owner_id: ctx.me.id, department_id: r.department_id, due_at: r.due_at || defaultDue(), ask_text: null });
+    form.q.value = '';
+    toast('Added to your tasks');
+  } catch (err) {
+    toast(err.message);
+  }
+  form.q.disabled = false;
+}
+
 function draw(root, ctx) {
   const { store } = ctx;
   const mine = store.openTasks().filter((t) => t.owner_id === ctx.me.id).sort(byDue);
@@ -55,6 +77,7 @@ function draw(root, ctx) {
       <div class="muted">${open} open</div>
     </div>
     <div class="mt-body">
+      ${quickBox(store)}
       ${installStrip()}
       ${mine.length ? mine.map((t) => card(store, t)).join('') : '<div class="card mt-empty">Nothing assigned to you right now.</div>'}
     </div>
@@ -76,7 +99,12 @@ async function onClick(store, e) {
 export default {
   render(root, ctx) {
     root.onclick = (e) => onClick(ctx.store, e); // assigned, so re-renders never stack listeners
+    root.onsubmit = (e) => { if (e.target.matches('[data-mine]')) { e.preventDefault(); addMine(e.target, ctx); } };
     draw(root, ctx);
   },
-  update(root, ctx) { draw(root, ctx); }
+  // Don't redraw while someone is typing a new task.
+  update(root, ctx) {
+    const box = root.querySelector('[data-mine] .quick-input');
+    if (!box?.value || box.disabled) draw(root, ctx);
+  }
 };

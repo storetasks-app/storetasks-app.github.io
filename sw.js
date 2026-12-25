@@ -1,5 +1,5 @@
 // Service worker: the app opens offline; photos and voice notes are kept on the phone.
-const VERSION = 'v22'; // keep equal to APP_VERSION in js/config.js
+const VERSION = 'v23'; // keep equal to APP_VERSION in js/config.js
 const SHELL_CACHE = 'st-shell-' + VERSION;
 const MEDIA_CACHE = 'st-media';
 const MEDIA_MAX = 200;

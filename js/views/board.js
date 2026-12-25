@@ -7,7 +7,7 @@ const LIST_ICON = 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01';
 const PLUS_ICON = 'M12 5v14M5 12h14';
 
 // Filter state lives here so it survives re-renders. dept: '' = all, 'none' = no department.
-const filters = { due: 'week', dept: '' };
+const filters = { due: 'all', dept: '' };
 const STATUSES = ['todo', 'doing', 'done'];
 let dragging = false;
 let pendingRedraw = false;
