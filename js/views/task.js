@@ -170,7 +170,9 @@ function updateHtml(u) {
 function addBarHtml(t) {
   if (S.busy) return `<p class="muted t-progress">${esc(S.busy === 'photo' ? (S.progress || 'Uploading…') : 'Uploading…')}</p>`;
   const n = C.store.photoCount(t.id), full = n >= LIMITS.photosPerTask;
-  return `<div class="t-add"><button class="btn" data-act="photo" ${full ? 'disabled' : ''}>${icon(ICONS.camera, 20)}Photo${n >= 4 ? ` <span class="sub">${n}/${LIMITS.photosPerTask}</span>` : ''}</button>
+  // A real file box inside the button: the tap itself opens the picker. iPhone Safari won't open one started from code.
+  return `<div class="t-add"><label class="btn ${full ? 't-disabled' : ''}">${icon(ICONS.camera, 20)}Photo${n >= 4 ? ` <span class="sub">${n}/${LIMITS.photosPerTask}</span>` : ''}
+      <input type="file" accept="image/*" multiple class="visually-hidden" data-photo-input ${full ? 'disabled' : ''}></label>
     <button class="btn" data-act="voice">${icon(ICONS.mic, 20)}Voice</button>
     <button class="btn" data-act="note">${icon(ICONS.note, 20)}Note</button></div>`;
 }
@@ -282,11 +284,9 @@ function removeUpdate(id, ask) {
 }
 
 // Pick one or more photos and upload them one at a time, up to the 6-per-task limit.
-async function addPhoto(isAsk) {
+async function addPhotos(files, isAsk = false) {
   const id = task().id;
   const room = LIMITS.photosPerTask - C.store.photoCount(id);
-  let files = [];
-  try { files = await media.pickPhotos(); } catch (e) { toast(e.message); return; }
   if (!files.length) return;
   if (files.length > room) toast(`Only ${room} more photo${room === 1 ? '' : 's'} fit on this task. Adding the first ${room}.`);
   files = files.slice(0, room);
@@ -392,7 +392,7 @@ function onClick(e) {
     'upd-save': () => saveUpdate(id),
     'upd-cancel': () => { S.editUpd = null; draw(); },
     view: () => viewPhoto(path),
-    photo: () => addPhoto(false), voice: () => voiceSheet(false), note: noteSheet,
+    voice: () => voiceSheet(false), note: noteSheet,
     text: textIt, delete: deleteTask,
     'edit-ask': () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); }, 'item-menu': () => itemMenu(id), hist: () => { S.histOpen = !S.histOpen; draw(); }
   };
@@ -406,7 +406,10 @@ const screen = {
     if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editAsk: false, editUpd: null, hist: null, histOpen: false });
     const t = task();
     root.onclick = onClick;
-    root.onchange = (e) => { if (e.target.dataset.inline) saveInline(e.target); };
+    root.onchange = (e) => {
+      if (e.target.dataset.inline) saveInline(e.target);
+      if (e.target.matches('[data-photo-input]')) { const files = [...(e.target.files || [])]; e.target.value = ''; addPhotos(files); }
+    };
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }
     root.innerHTML = pageHtml(t);
     hydrate();
