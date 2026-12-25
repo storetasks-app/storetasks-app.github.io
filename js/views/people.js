@@ -155,8 +155,10 @@ async function loadInvites(root, store) {
     const st = inviteStatus(latest.get(id));
     if (st) { el.textContent = st.text; el.className = `pp-status ${st.cls}`; }
     const p = store.person(id);
-    const canResend = (st ? !st.joined : p?.role !== 'admin');
-    if (canResend) root.querySelector(`[data-resend="${CSS.escape(id)}"]`)?.removeAttribute('hidden');
+    const btn = root.querySelector(`[data-resend="${CSS.escape(id)}"]`);
+    if (!btn) return;
+    if (st?.joined) { btn.textContent = 'New phone'; btn.dataset.joined = '1'; }
+    btn.removeAttribute('hidden');
   });
 }
 
@@ -166,7 +168,7 @@ function bindRows(root, { store }) {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.resend) resend(store, d.resend);
+    if (d.resend) d.joined ? newPhoneSheet(store, d.resend) : resend(store, d.resend);
     else if (d.edit) editSheet(store, d.edit);
     else if (d.remove) removeSheet(store, d.remove);
     else if (d.restore) restore(store, d.restore);
@@ -179,6 +181,16 @@ async function resend(store, id) {
     await shareText(inviteMsg(store.person(id).name, url));
     toast('Invite ready');
   } catch (e) { toast(e.message); }
+}
+
+// Someone who already joined got a new or lost phone: a fresh invite moves them over.
+function newPhoneSheet(store, id) {
+  const name = store.person(id)?.name || 'them';
+  const s = sheet(`<h2 class="h2">New phone for ${esc(name)}?</h2>
+    <p class="muted">This texts ${esc(name)} a new one-time invite. When they open it on the new phone, their old phone is signed out.</p>
+    <button class="btn btn-primary btn-big" data-go>Text new invite</button>
+    <button class="btn" data-close>Cancel</button>`);
+  s.el.querySelector('[data-go]').addEventListener('click', () => { s.close(); resend(store, id); });
 }
 
 async function restore(store, id) {

@@ -153,7 +153,10 @@ async function start() {
     if (current) draw(false);
   });
 
-  if (token && !store.state.demo) {
+  // Already signed in on this phone (e.g. reloading, or tapping the invite text again):
+  // ignore the link instead of trying to use it a second time.
+  if (token && status === 'ok') history.replaceState(null, '', location.pathname + location.hash);
+  else if (token && !store.state.demo) {
     if (isIOS && !standalone) { iosSetup(token); return; }
     claim(token); return;
   }
