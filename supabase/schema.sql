@@ -5,8 +5,14 @@
 -- What it creates:
 --   departments, people, devices (which phone belongs to which person),
 --   invites, tasks, task_updates (the ask's media + team updates), activity (history),
---   access rules (row level security), the invite-claim function,
+--   task_summaries (the short text record kept after a Done task is deleted),
+--   access rules (row level security), the invite-claim function, the nightly cleanup,
 --   the 6-photo / 2-minute limits, and a private "media" storage bucket.
+--
+-- Three roles:
+--   admin         store manager: everything, including deleting tasks and adding/removing people
+--   leader        assistant store leader: adds, edits and assigns tasks; can't delete tasks or manage people
+--   dept_manager  department manager: changes status and posts updates; can't add or delete tasks
 
 -- ───────────────────────── Tables ─────────────────────────
 
@@ -21,7 +27,7 @@ create table public.people (
   id            uuid primary key default gen_random_uuid(),
   name          text not null check (length(trim(name)) between 1 and 60),
   department_id int  references public.departments(id) on delete set null,
-  role          text not null default 'associate' check (role in ('owner','manager','associate')),
+  role          text not null default 'dept_manager' check (role in ('admin','leader','dept_manager')),
   active        boolean not null default true,
   created_at    timestamptz not null default now(),
   removed_at    timestamptz
@@ -57,11 +63,12 @@ create table public.tasks (
   updated_at    timestamptz not null default now(),
   done_at       timestamptz,
   done_by       uuid references public.people(id) on delete set null,
-  deleted_at    timestamptz,          -- "Recently deleted" (kept 30 days)
-  archived_at   timestamptz           -- set by the weekly job after media is cleared
+  deleted_at    timestamptz           -- "Recently deleted" (kept 30 days)
 );
+-- Done tasks don't stay here: the nightly cleanup copies a text summary into
+-- task_summaries, then deletes the task, its updates, history, photos and voice notes.
 
--- The manager's ask photos/voice (is_ask = true) and everyone's updates.
+-- The ask's photos/voice (is_ask = true) and everyone's updates.
 create table public.task_updates (
   id         uuid primary key default gen_random_uuid(),
   task_id    uuid not null references public.tasks(id) on delete cascade,
@@ -79,7 +86,7 @@ create table public.task_updates (
   check (kind = 'note' or media_path is not null)
 );
 
--- History: who changed what, when. Managers use it to Undo.
+-- History: who changed what, when. Used for Undo. Deleted with the task.
 create table public.activity (
   id         bigserial primary key,
   task_id    uuid references public.tasks(id) on delete cascade,
@@ -90,6 +97,27 @@ create table public.activity (
   at         timestamptz not null default now()
 );
 
+-- What's left of a Done task: text only, no photos or voice notes.
+-- Names are copied as text so they still read right after someone leaves.
+create table public.task_summaries (
+  id            bigserial primary key,
+  task_id       uuid not null,
+  title         text not null,
+  department    text,
+  owner_name    text,
+  ask_text      text,
+  notes         text,               -- the team's written updates, oldest first: "Name: text"
+  photo_count   int  not null default 0,
+  voice_count   int  not null default 0,
+  created_by    text,
+  created_at    timestamptz,
+  due_at        timestamptz,
+  done_by       text,
+  done_at       timestamptz,
+  archived_at   timestamptz not null default now()
+);
+
+create index on public.task_summaries (done_at desc);
 create index on public.tasks (status) where deleted_at is null;
 create index on public.tasks (owner_id) where deleted_at is null;
 create index on public.task_updates (task_id);
@@ -113,8 +141,12 @@ $$;
 create function public.is_member() returns boolean
 language sql stable as $$ select public.me() is not null $$;
 
-create function public.is_manager() returns boolean
-language sql stable as $$ select coalesce(public.my_role() in ('owner','manager'), false) $$;
+create function public.is_admin() returns boolean
+language sql stable as $$ select coalesce(public.my_role() = 'admin', false) $$;
+
+-- Admins and assistant store leaders: add, edit and assign tasks.
+create function public.can_assign() returns boolean
+language sql stable as $$ select coalesce(public.my_role() in ('admin','leader'), false) $$;
 
 -- New tasks and updates are stamped with whoever made them.
 alter table public.tasks        alter column created_by set default public.me();
@@ -129,51 +161,53 @@ alter table public.invites      enable row level security;
 alter table public.tasks        enable row level security;
 alter table public.task_updates enable row level security;
 alter table public.activity     enable row level security;
+alter table public.task_summaries enable row level security;
 
--- Departments: everyone reads, managers change.
+-- Departments: everyone reads, admins change.
 create policy dept_read  on public.departments for select to authenticated using (public.is_member());
-create policy dept_write on public.departments for all    to authenticated using (public.is_manager()) with check (public.is_manager());
+create policy dept_write on public.departments for all    to authenticated using (public.is_admin()) with check (public.is_admin());
 
--- People: everyone reads. Managers add and change people, but only an owner can touch an owner.
+-- People: everyone reads. Only admins add, change or remove people.
 create policy people_read on public.people for select to authenticated using (public.is_member());
-create policy people_add  on public.people for insert to authenticated
-  with check (public.is_manager() and (role <> 'owner' or public.my_role() = 'owner'));
+create policy people_add  on public.people for insert to authenticated with check (public.is_admin());
 create policy people_edit on public.people for update to authenticated
-  using      (public.is_manager() and (role <> 'owner' or public.my_role() = 'owner'))
-  with check (public.is_manager() and (role <> 'owner' or public.my_role() = 'owner'));
+  using (public.is_admin()) with check (public.is_admin());
 
 -- Devices: a phone can see its own link. Links are only made by claim_invite().
 create policy devices_own on public.devices for select to authenticated using (user_id = auth.uid());
 
--- Invites: managers only.
-create policy invites_mgr on public.invites for all to authenticated
-  using (public.is_manager()) with check (public.is_manager());
+-- Invites: admins only.
+create policy invites_admin on public.invites for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
 
--- Tasks: everyone reads live tasks; managers also see recently deleted.
+-- Tasks: everyone reads live tasks; admins also see recently deleted.
+-- Admins and leaders add tasks. Everyone may update (the guard trigger limits what).
 create policy tasks_read on public.tasks for select to authenticated
-  using (public.is_member() and (deleted_at is null or public.is_manager()));
-create policy tasks_add  on public.tasks for insert to authenticated with check (public.is_manager());
+  using (public.is_member() and (deleted_at is null or public.is_admin()));
+create policy tasks_add  on public.tasks for insert to authenticated with check (public.can_assign());
 create policy tasks_edit on public.tasks for update to authenticated
-  using ((public.is_member() and deleted_at is null) or public.is_manager())
+  using ((public.is_member() and deleted_at is null) or public.is_admin())
   with check (public.is_member());
--- No delete rule: tasks are soft-deleted (deleted_at). The weekly job removes them for good.
+-- No delete rule: tasks are soft-deleted (deleted_at). The nightly cleanup removes them for good.
 
--- Updates: everyone reads and adds. Authors edit/delete their own; managers can remove any.
--- Deleted updates stay readable by their author and managers so Undo works; the app hides them.
+-- Updates: everyone reads and adds. Authors edit/delete their own; admins and leaders can remove any.
+-- Deleted updates stay readable by their author, admins and leaders so Undo works; the app hides them.
 create policy upd_read on public.task_updates for select to authenticated
-  using (public.is_member() and (deleted_at is null or author_id = public.me() or public.is_manager()));
+  using (public.is_member() and (deleted_at is null or author_id = public.me() or public.can_assign()));
 create policy upd_add  on public.task_updates for insert to authenticated
-  with check (public.is_member() and author_id = public.me() and (not is_ask or public.is_manager()));
+  with check (public.is_member() and author_id = public.me() and (not is_ask or public.can_assign()));
 create policy upd_edit on public.task_updates for update to authenticated
-  using (public.is_member() and (author_id = public.me() or public.is_manager()))
+  using (public.is_member() and (author_id = public.me() or public.can_assign()))
   with check (public.is_member());
 
--- History: everyone reads. Written only by the triggers below.
+-- History and summaries: everyone reads. Written only by triggers and the nightly cleanup.
 create policy act_read on public.activity for select to authenticated using (public.is_member());
+create policy sum_read on public.task_summaries for select to authenticated using (public.is_member());
 
 -- ───────────────────────── Guard rails (triggers) ─────────────────────────
 
--- Associates may only change a task's status. Managers may change anything.
+-- Department managers may only change a task's status.
+-- Leaders may change anything except deleting/restoring. Admins may change anything.
 create function public.guard_task_update() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -183,18 +217,22 @@ begin
   elsif new.status <> 'done' then
     new.done_at := null; new.done_by := null;
   end if;
-  if auth.uid() is null or is_manager() then return new; end if;   -- SQL editor / weekly job / managers
-  if (new.title, new.department_id, new.owner_id, new.due_at, new.ask_text, new.created_by, new.deleted_at, new.archived_at)
+  if auth.uid() is null or is_admin() then return new; end if;   -- SQL editor / nightly job / admins
+  if new.deleted_at is distinct from old.deleted_at then
+    raise exception 'Only the store manager can delete or restore tasks' using errcode = '42501';
+  end if;
+  if can_assign() then return new; end if;                        -- leaders
+  if (new.title, new.department_id, new.owner_id, new.due_at, new.ask_text, new.created_by)
      is distinct from
-     (old.title, old.department_id, old.owner_id, old.due_at, old.ask_text, old.created_by, old.deleted_at, old.archived_at) then
-    raise exception 'Only managers can change that' using errcode = '42501';
+     (old.title, old.department_id, old.owner_id, old.due_at, old.ask_text, old.created_by) then
+    raise exception 'Department managers can only change a task''s status' using errcode = '42501';
   end if;
   return new;
 end $$;
 create trigger tasks_guard before update on public.tasks
   for each row execute function public.guard_task_update();
 
--- Updates: authors may edit text or delete; a manager who isn't the author may only delete.
+-- Updates: authors may edit text or delete; an admin or leader who isn't the author may only delete.
 create function public.guard_update_edit() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -291,7 +329,7 @@ begin
    where token = p_token and claimed_at is null and expires_at > now()
    for update;
   if not found then
-    raise exception 'This invite link has already been used or has expired. Ask a manager for a new one.' using errcode = 'P0002';
+    raise exception 'This invite link has already been used or has expired. Ask the store manager for a new one.' using errcode = 'P0002';
   end if;
   select * into who from people where id = inv.person_id and active;
   if not found then
@@ -306,8 +344,57 @@ end $$;
 revoke all on function public.claim_invite(text) from public, anon;
 grant execute on function public.claim_invite(text) to authenticated;
 
+-- ───────────────────────── Nightly cleanup ─────────────────────────
+-- Run by the scheduled GitHub job with the secret key (nobody's phone can call it).
+--   1. Done tasks: save a text summary, then delete the task, its updates and history.
+--      (Waits an hour after Done, so a mis-tap can be undone first.)
+--   2. Tasks in Recently deleted for 30+ days, and updates deleted 30+ days ago: gone for good.
+--   3. Unused invites past their 7 days: removed.
+--   4. History older than 90 days: trimmed.
+-- Returns the photo/voice file paths that were freed; the job then deletes those files.
+
+create function public.nightly_cleanup() returns table (path text)
+language plpgsql security definer set search_path = public as $$
+declare done_ids uuid[]; old_ids uuid[];
+begin
+  select coalesce(array_agg(id), '{}') into done_ids from tasks
+   where status = 'done' and deleted_at is null and done_at < now() - interval '1 hour';
+  select coalesce(array_agg(id), '{}') into old_ids from tasks
+   where deleted_at < now() - interval '30 days';
+
+  insert into task_summaries (task_id, title, department, owner_name, ask_text, notes,
+                              photo_count, voice_count, created_by, created_at, due_at, done_by, done_at)
+  select t.id, t.title, d.name, o.name, t.ask_text,
+         (select string_agg(coalesce(a.name, 'Someone') || ': ' || u.body, E'\n' order by u.created_at)
+            from task_updates u left join people a on a.id = u.author_id
+           where u.task_id = t.id and u.kind = 'note' and not u.is_ask and u.deleted_at is null),
+         (select count(*) from task_updates u where u.task_id = t.id and u.kind = 'photo' and u.deleted_at is null),
+         (select count(*) from task_updates u where u.task_id = t.id and u.kind = 'voice' and u.deleted_at is null),
+         c.name, t.created_at, t.due_at, b.name, t.done_at
+    from tasks t
+    left join departments d on d.id = t.department_id
+    left join people o on o.id = t.owner_id
+    left join people c on c.id = t.created_by
+    left join people b on b.id = t.done_by
+   where t.id = any(done_ids);
+
+  return query
+    select p from task_updates u, lateral (values (u.media_path), (u.thumb_path)) v(p)
+     where p is not null
+       and (u.task_id = any(done_ids) or u.task_id = any(old_ids)
+            or u.deleted_at < now() - interval '30 days');
+
+  delete from task_updates where deleted_at < now() - interval '30 days';
+  delete from tasks where id = any(done_ids) or id = any(old_ids);   -- updates + history go with them
+  delete from invites where claimed_at is null and expires_at < now();
+  delete from activity where at < now() - interval '90 days';
+end $$;
+
+revoke all on function public.nightly_cleanup() from public, anon, authenticated;
+
 -- ───────────────────────── Photo and voice storage ─────────────────────────
 -- Private bucket. Files up to 3 MB (photos are shrunk to ~300 KB on the phone).
+-- Files are removed by the nightly cleanup, which uses the secret key.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('media', 'media', false, 3145728,
@@ -318,8 +405,8 @@ create policy media_read on storage.objects for select to authenticated
 create policy media_add  on storage.objects for insert to authenticated
   with check (bucket_id = 'media' and public.is_member());
 create policy media_remove on storage.objects for delete to authenticated
-  using (bucket_id = 'media' and public.is_manager());
+  using (bucket_id = 'media' and public.is_admin());
 
 -- ───────────────────────── Live updates ─────────────────────────
 
-alter publication supabase_realtime add table public.tasks, public.task_updates, public.people;
+alter publication supabase_realtime add table public.tasks, public.task_updates, public.people, public.task_summaries;

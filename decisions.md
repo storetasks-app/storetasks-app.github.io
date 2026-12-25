@@ -19,3 +19,13 @@
 
 **What:** The manager's ask is pinned at the top of a task; anyone adds attributed updates below. Everyone can edit or delete their own updates; managers can remove any.
 **Why:** It keeps the instructions visible no matter how many updates pile up, while still letting associates report back.
+
+## 2026-12-24 — Leadership-only team with three roles
+
+**What:** Users are the store's leadership only, no associates. Roles: **admin** (store manager: everything), **leader** (assistant store leader: add, edit and assign tasks; can't delete tasks or manage people), **dept_manager** (department manager: status changes and their own updates only). Replaces owner/manager/associate.
+**Why:** The team reports to the store manager; tasks live at the manager level.
+
+## 2026-12-24 — Done tasks are deleted overnight; a text summary is kept [AUTO]
+
+**What:** A nightly job (instead of weekly) runs `nightly_cleanup()`. For tasks Done more than an hour earlier, it copies a text summary into `task_summaries`, then deletes the task, updates, history and media files. Replaces "strip media after 14 days, archive the task".
+**Why:** There's no need to store completed work beyond a record of it. The one-hour wait and overnight timing let someone undo a mis-tapped Done. Storage use drops to only open tasks' photos.
