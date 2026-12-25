@@ -1,6 +1,6 @@
 /* Install strip extras and the grey box shown when a photo can't be loaded. */
 .install-text { flex-grow: 1; }
-.install-go { height: 36px; padding: 0 12px; border-radius: var(--radius); border: none; background: var(--blue); color: #fff; font: 700 13px Nunito, system-ui, sans-serif; cursor: pointer; }
+.install-go { height: 36px; padding: 0 12px; border-radius: var(--radius); border: none; background: var(--blue); color: #fff; font: 700 13px var(--font-head); cursor: pointer; }
 .install-x { width: 44px; height: 44px; margin: -4px 0; border-radius: var(--radius); border: none; background: transparent; color: var(--blue-dark); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 img.media-missing { background: #E2E4E8; color: #636466; font-size: 12px; min-height: 60px; min-width: 60px; object-fit: contain; }
 

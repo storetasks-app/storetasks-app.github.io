@@ -1,15 +1,14 @@
 // Task detail: #/task/<id>. Status, the ask, team updates, owner actions and history.
 import * as media from '../media.js';
-import { esc, initials, deptPill, deptColors, STATUS, fmtDue, fmtWhen, toast, sheet, go, backLink, shareText, icon } from '../ui.js';
+import { esc, initials, deptPill, deptColors, STATUS, fmtDue, dueBucket, fmtWhen, toast, sheet, go, backLink, shareText, icon, ICONS, actionMenu } from '../ui.js';
 import { APP_URL, LIMITS, ROLE_LABEL } from '../config.js';
 
 let R = null; // screen root
 let C = null; // latest ctx
 // Screen state that must survive a redraw: open editors, uploads, the recorder, history rows.
-const S = { taskId: null, editAsk: false, editUpd: null, busy: '', recorder: null, sheets: 0, hist: null };
+const S = { taskId: null, editAsk: false, editUpd: null, busy: '', recorder: null, sheets: 0, hist: null, histOpen: false };
 
 const ROLE_COLORS = { leader: ['#EEE9FB', '#5B3FB5'], admin: ['#DCE8F6', '#124A87'] };
-const PHONE = 'M4 5h16v11H9l-5 4z';
 
 // ---------- small helpers ----------
 const task = () => C.store.task(C.params[0]);
@@ -38,13 +37,6 @@ function confirmSheet({ title, body, ok, danger }, onOk) {
 function avatarColors(p) {
   if (!p) return ['#EEF0F3', '#3D3E40'];
   return ROLE_COLORS[p.role] || deptColors(C.store.dept(p.department_id));
-}
-
-function roleTag(p) {
-  if (!p || !ROLE_COLORS[p.role]) return '';
-  const label = p.name === 'IT' ? 'IT' : p.role === 'admin' ? 'Store manager' : 'Leader';
-  const [bg, fg] = ROLE_COLORS[p.role];
-  return `<span class="t-tag" style="background:${bg};color:${fg}">${label}</span>`;
 }
 
 const avatar = (p) => {
@@ -77,109 +69,116 @@ function hydrate() {
 // ---------- top and status ----------
 function headHtml(t) {
   const back = C.role === 'dept_manager' ? backLink('#/my', 'My tasks') : backLink('#/board', 'Board');
-  return `<div class="row">${back}<span class="spacer"></span>${deptPill(C.store.dept(t.department_id))}</div>
-    <h1 class="h1 t-title">${esc(t.title)}</h1>`;
+  const more = C.store.can.assign ? `<button class="icon-btn" data-act="menu" aria-label="More actions">${icon(ICONS.more, 22)}</button>` : '';
+  return `<div class="row">${back}<span class="spacer"></span>${more}</div>`;
+}
+
+function titleHtml(t) {
+  const owner = C.store.person(t.owner_id);
+  const late = dueBucket(t) === 'o';
+  return `<div class="t-title-block">${deptPill(C.store.dept(t.department_id))}
+    <h1 class="h1 t-title">${esc(t.title)}</h1>
+    <div class="sub">${esc(owner?.name || 'No owner')} · <span class="${late ? 'late' : ''}">${esc(fmtDue(t))}</span></div></div>`;
 }
 
 function statusHtml(t) {
-  const owner = C.store.person(t.owner_id);
-  const mine = C.store.can.work(t);
+  const can = C.store.can.work(t);
   const btns = Object.entries(STATUS).map(([k, label]) =>
-    `<button class="status-btn ${t.status === k ? 'on' : ''}" data-act="status" data-s="${k}" aria-pressed="${t.status === k}" ${mine ? '' : 'disabled'}>${label}</button>`).join('');
-  return `<div class="card t-card">
-    <div class="kv"><span>Owner</span><span>${esc(owner?.name || 'No owner')}</span></div>
-    <div class="kv"><span>Due</span><span>${esc(fmtDue(t))}</span></div>
-    <div class="grid3 t-pad">${btns}</div>
-    ${t.status === 'done' ? '<div class="t-done">Done. Clears automatically after a day.</div>' : ''}
-  </div>`;
+    `<button class="${t.status === k ? 'on' : ''}" data-act="status" data-s="${k}" aria-pressed="${t.status === k}" ${can ? '' : 'disabled'}>${label}</button>`).join('');
+  return `<div><div class="seg ${can ? '' : 't-off'}">${btns}</div>
+    ${t.status === 'done' ? '<p class="muted t-done">Done. Clears automatically after a day.</p>' : ''}</div>`;
 }
 
 // ---------- the ask ----------
 function askBodyHtml(t) {
   if (S.editAsk) {
     return `<label class="field"><span class="visually-hidden">The ask</span><textarea data-ask-edit>${esc(t.ask_text || '')}</textarea></label>
-      <div class="row"><button class="btn btn-primary" data-act="ask-save">Save</button><button class="btn" data-act="ask-cancel">Cancel</button></div>`;
+      <div class="row"><button class="btn" data-act="ask-save">Save</button><button class="btn-text" data-act="ask-cancel">Cancel</button></div>`;
   }
-  return t.ask_text ? `<p class="t-text">${esc(t.ask_text)}</p>` : '<p class="muted">No written ask yet.</p>';
+  return t.ask_text ? `<p class="t-text">${esc(t.ask_text)}</p>` : '';
 }
 
 function askMediaHtml(t) {
   const items = C.store.updatesFor(t.id).filter((u) => u.is_ask && u.kind !== 'note');
-  return items.map((u) => `<div class="t-ask-media">${mediaHtml(u)}${C.store.can.assign
-    ? `<button class="btn-text red t-small" data-act="remove" data-id="${esc(u.id)}" data-who="ask">Remove</button>` : ''}</div>`).join('');
-}
-
-function askAddHtml(t) {
-  if (!C.store.can.assign) return '';
-  const full = C.store.photoCount(t.id) >= LIMITS.photosPerTask;
-  return `<div class="grid2"><button class="btn" data-act="photo" data-ask="1" ${full || S.busy ? 'disabled' : ''}>+ Photo</button>
-    <button class="btn" data-act="voice" data-ask="1" ${S.busy ? 'disabled' : ''}>+ Voice</button></div>`;
+  const rm = (u) => (C.store.can.assign ? `<button class="icon-btn" data-act="item-menu" data-id="${esc(u.id)}" aria-label="Options">${icon(ICONS.more, 20)}</button>` : '');
+  const photos = items.filter((u) => u.kind === 'photo').map(photoHtml).join('');
+  const voices = items.filter((u) => u.kind === 'voice').map((u) => `<div class="row">${voiceHtml(u)}${rm(u)}</div>`).join('');
+  return { items, html: `${photos ? `<div class="t-photos">${photos}</div>` : ''}${voices}` };
 }
 
 function askHtml(t) {
+  const media = askMediaHtml(t);
+  if (!t.ask_text && !media.items.length && !S.editAsk) return '';
   const author = C.store.person(t.created_by);
-  const edit = C.store.can.assign && !S.editAsk ? '<button class="btn-text" data-act="ask-edit">Edit</button>' : '';
-  return `<div class="ask"><div class="row"><span class="label t-ask-label">The ask</span><span class="spacer"></span>${edit}</div>
-    <div class="row">${avatar(author)}<div class="t-who"><b>${esc(author?.name || 'Someone')}</b>
-      <span class="sub">${esc(author ? ROLE_LABEL[author.role] : '')} · ${esc(fmtWhen(t.created_at))}</span></div></div>
-    ${askBodyHtml(t)}${askMediaHtml(t)}${askAddHtml(t)}</div>`;
+  return `<div class="ask"><span class="label t-ask-label">The ask</span>${askBodyHtml(t)}${media.html}
+    <span class="t-byline">${esc(author?.name || 'Someone')} · ${esc(fmtWhen(t.created_at))}</span></div>`;
 }
 
 // ---------- updates ----------
-function updateActions(u) {
+const roleText = (p) => (!p || !ROLE_COLORS[p.role] ? '' : p.name === 'IT' ? 'IT' : p.role === 'admin' ? 'Store manager' : 'Leader');
+
+function updateMenuBtn(u) {
   const mine = u.author_id === C.me.id;
-  const del = (label) => `<button class="btn-text red t-small" data-act="remove" data-id="${esc(u.id)}">${label}</button>`;
-  if (mine) {
-    const edit = u.kind === 'note' || u.body ? `<button class="btn-text t-small" data-act="upd-edit" data-id="${esc(u.id)}">Edit</button>` : '';
-    return edit + del('Delete');
-  }
-  return C.store.can.assign ? del('Remove') : '';
+  if (!mine && !C.store.can.assign) return '';
+  return `<button class="icon-btn t-more" data-act="item-menu" data-id="${esc(u.id)}" aria-label="Options">${icon(ICONS.more, 20)}</button>`;
 }
 
 function updateBodyHtml(u) {
   if (S.editUpd === u.id) {
     return `<label class="field"><span class="visually-hidden">Edit update</span><textarea data-upd-edit>${esc(u.body || '')}</textarea></label>
-      <div class="row"><button class="btn btn-primary" data-act="upd-save" data-id="${esc(u.id)}">Save</button><button class="btn" data-act="upd-cancel">Cancel</button></div>`;
+      <div class="row"><button class="btn" data-act="upd-save" data-id="${esc(u.id)}">Save</button><button class="btn-text" data-act="upd-cancel">Cancel</button></div>`;
   }
   return u.body ? `<p class="t-text">${esc(u.body)}</p>` : '';
 }
 
 function updateHtml(u) {
   const p = C.store.person(u.author_id);
-  return `<div class="t-update"><div>${avatar(p)}</div><div class="t-upd-main">
-    <div class="row t-upd-head"><b>${esc(p?.name || 'Someone')}</b>${roleTag(p)}
-      <span class="sub">· ${esc(fmtWhen(u.created_at))}${u.edited_at ? ' · edited' : ''}</span><span class="spacer"></span>${updateActions(u)}</div>
+  const tag = roleText(p) === p?.name ? '' : roleText(p);
+  return `<div class="t-update">${avatar(p)}<div class="t-upd-main">
+    <div class="row t-upd-head"><b>${esc(p?.name || 'Someone')}</b>${tag ? `<span class="sub">${tag}</span>` : ''}
+      <span class="sub">· ${esc(fmtWhen(u.created_at))}${u.edited_at ? ' · edited' : ''}</span><span class="spacer"></span>${updateMenuBtn(u)}</div>
     ${mediaHtml(u)}${updateBodyHtml(u)}</div></div>`;
 }
 
-function addButtonsHtml(t) {
-  const n = C.store.photoCount(t.id);
-  const full = n >= LIMITS.photosPerTask;
-  const off = S.busy ? 'disabled' : '';
-  const photoLabel = S.busy === 'photo' ? (S.progress || 'Uploading…') : full ? `Photo limit reached · ${n} of ${LIMITS.photosPerTask}` : `+ Photo · ${n} of ${LIMITS.photosPerTask}`;
-  return `<div class="grid2 t-add">
-    <button class="btn t-wide" data-act="photo" ${full || S.busy ? 'disabled' : ''}>${photoLabel}</button>
-    ${full ? `<div class="t-wide t-limit">Photo limit reached. Delete one to add another.</div>` : ''}
-    <button class="btn" data-act="voice" ${off}>${S.busy === 'voice' ? 'Uploading…' : '+ Voice'}</button>
-    <button class="btn" data-act="note" ${off}>+ Note</button></div>`;
+function addBarHtml(t) {
+  if (S.busy) return `<p class="muted t-progress">${esc(S.busy === 'photo' ? (S.progress || 'Uploading…') : 'Uploading…')}</p>`;
+  const n = C.store.photoCount(t.id), full = n >= LIMITS.photosPerTask;
+  return `<div class="t-add"><button class="btn" data-act="photo" ${full ? 'disabled' : ''}>${icon(ICONS.camera, 20)}Photo <span class="sub">${n}/${LIMITS.photosPerTask}</span></button>
+    <button class="btn" data-act="voice">${icon(ICONS.mic, 20)}Voice</button>
+    <button class="btn" data-act="note">${icon(ICONS.note, 20)}Note</button></div>`;
 }
 
 function updatesHtml(t) {
   const list = C.store.updatesFor(t.id).filter((u) => !u.is_ask);
-  return `<div class="card"><div class="row"><span class="label">Updates from the team</span><span class="spacer"></span><span class="sub">${list.length}</span></div>
-    ${list.map(updateHtml).join('')}${C.store.can.work(t) ? addButtonsHtml(t) : ''}</div>`;
+  return `<div><div class="section-title">Updates</div>
+    ${list.length ? `<div class="t-timeline">${list.map(updateHtml).join('')}</div>` : '<p class="muted t-empty">No updates yet.</p>'}
+    ${C.store.can.work(t) ? addBarHtml(t) : ''}</div>`;
 }
 
-// ---------- owner actions ----------
-function assignHtml(t) {
-  const owner = C.store.person(t.owner_id);
-  return `<div class="stack">
-    <button class="btn btn-primary btn-big" data-act="text">${icon(PHONE, 20)}Text it to ${esc(firstName(owner) || 'the owner')}</button>
-    <div class="grid2"><button class="btn" data-act="reassign">Reassign</button><button class="btn" data-act="due">Change due date</button></div></div>`;
+// ---------- menus ----------
+function pageMenu() {
+  const { can } = C.store, owner = C.store.person(task().owner_id);
+  const items = [
+    { label: `Text it to ${firstName(owner) || 'the owner'}`, icon: ICONS.phone, onClick: textIt },
+    { label: 'Reassign', icon: ICONS.person, onClick: reassignSheet },
+    { label: 'Change due date', icon: ICONS.clock, onClick: dueSheet },
+    { label: 'Add photo to the ask', icon: ICONS.camera, onClick: () => addPhoto(true) },
+    { label: 'Add voice note to the ask', icon: ICONS.mic, onClick: () => voiceSheet(true) },
+    { label: 'Edit the ask', icon: ICONS.note, onClick: () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); } }
+  ];
+  if (can.admin) items.push({ label: 'Delete task', icon: ICONS.trash, red: true, onClick: deleteTask });
+  actionMenu(items);
 }
 
-const adminHtml = () => `<div class="stack">
-  <button class="btn btn-danger" data-act="delete">Delete task</button></div>`;
+function itemMenu(id) {
+  const u = C.store.updatesFor(task().id).find((x) => String(x.id) === String(id));
+  if (!u) return;
+  const mine = u.author_id === C.me.id;
+  const items = [];
+  if (mine && !u.is_ask && (u.kind === 'note' || u.body)) items.push({ label: 'Edit', onClick: () => { S.editUpd = u.id; draw(); R.querySelector('[data-upd-edit]')?.focus(); } });
+  if (mine || C.store.can.assign) items.push({ label: mine && !u.is_ask ? 'Delete' : 'Remove', red: true, onClick: () => removeUpdate(u.id, !!u.is_ask) });
+  if (items.length) actionMenu(items);
+}
 
 
 // ---------- history ----------
@@ -241,11 +240,13 @@ const notFound = () => `<div class="screen pad stack">${backLink(C.role === 'dep
   <h1 class="h2">Task not found</h1>
   <p class="lead">This task isn't here anymore. Done tasks are cleared the day after they're finished, and deleted tasks go to the store manager's Recently deleted.</p></div>`;
 
+function historyHtml() {
+  return `<div class="t-history"><button class="btn-text" data-act="hist">${S.histOpen ? 'Hide history' : 'Show history'}</button>
+    ${S.histOpen ? `<div data-history>${historyRows()}</div>` : ''}</div>`;
+}
+
 function pageHtml(t) {
-  const { can } = C.store;
-  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}
-    ${can.assign ? assignHtml(t) : ''}${can.admin ? adminHtml() : ''}
-    <div class="card"><div class="label t-hist-title">History</div><div data-history>${historyRows()}</div></div></div></div>`;
+  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${historyHtml()}</div></div>`;
 }
 
 // ---------- actions ----------
@@ -405,19 +406,16 @@ function textIt() {
 function onClick(e) {
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
-  const { act, id, s, path, ask } = b.dataset;
+  const { act, id, s, path } = b.dataset;
   const table = {
     status: () => setStatus(s),
-    'ask-edit': () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); },
     'ask-save': saveAsk,
     'ask-cancel': () => { S.editAsk = false; draw(); },
-    'upd-edit': () => { S.editUpd = id; draw(); R.querySelector('[data-upd-edit]')?.focus(); },
     'upd-save': () => saveUpdate(id),
     'upd-cancel': () => { S.editUpd = null; draw(); },
-    remove: () => removeUpdate(id, b.dataset.who === 'ask'),
     view: () => viewPhoto(path),
-    photo: () => addPhoto(!!ask), voice: () => voiceSheet(!!ask), note: noteSheet,
-    text: textIt, reassign: reassignSheet, due: dueSheet, delete: deleteTask
+    photo: () => addPhoto(false), voice: () => voiceSheet(false), note: noteSheet,
+    menu: pageMenu, 'item-menu': () => itemMenu(id), hist: () => { S.histOpen = !S.histOpen; draw(); }
   };
   table[act]?.();
 }
@@ -426,7 +424,7 @@ function onClick(e) {
 const screen = {
   render(root, ctx) {
     R = root; C = ctx;
-    if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editAsk: false, editUpd: null, hist: null });
+    if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editAsk: false, editUpd: null, hist: null, histOpen: false });
     const t = task();
     root.onclick = onClick;
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }

@@ -1,12 +1,12 @@
 // "Tasks" list: the same tasks as the Board, grouped by when they're due.
 import { esc, initials, deptColors, statusPill, fmtDue, dueBucket, bottomNav } from '../ui.js';
-import { topBar, chips, deptSelect, sameDept } from './board.js';
+import { topBar, filterRow, sameDept } from './board.js';
 
 // Filter state lives here so it survives re-renders.
 const filters = { status: 'all', due: 'all', dept: '' };
-const STATUS_TABS = [['all', 'All'], ['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done']];
+const STATUS_TABS = [['all', 'All'], ['todo', 'To do'], ['doing', 'In progress'], ['done', 'Done']];
 const DUE_CHIPS = [['all', 'All dates'], ['late', 'Overdue'], ['today', 'Today'], ['week', 'This week']];
-const SECTIONS = [['o', 'Overdue', 'var(--red)'], ['t', 'Today'], ['w', 'This week'], ['l', 'Later'], ['n', 'No due date']];
+const SECTIONS = [['o', 'Overdue', true], ['t', 'Today'], ['w', 'This week'], ['l', 'Later'], ['n', 'No due date']];
 
 function passesDue(t, due) {
   const b = dueBucket(t);
@@ -18,8 +18,8 @@ function passesDue(t, due) {
 
 function statusTabs(tasks) {
   const count = (k) => (k === 'all' ? tasks.length : tasks.filter((t) => t.status === k).length);
-  return `<div class="field"><span>Status</span><div class="seg ls-tabs">${STATUS_TABS.map(([k, label]) =>
-    `<button class="${k === filters.status ? 'on' : ''}" data-status="${k}"><span class="ls-count">${count(k)}</span>${label}</button>`).join('')}</div></div>`;
+  return `<div class="seg ls-tabs">${STATUS_TABS.map(([k, label]) =>
+    `<button class="${k === filters.status ? 'on' : ''}" data-status="${k}">${label}<span class="ls-count">${count(k)}</span></button>`).join('')}</div>`;
 }
 
 function rowHtml(store, t) {
@@ -34,12 +34,11 @@ function rowHtml(store, t) {
     <span class="ls-side"><span class="ls-due ${late ? 'late' : ''}">${esc(fmtDue(t))}</span>${statusPill(t.status)}</span></a>`;
 }
 
-function sectionHtml(store, [key, name, color], tasks) {
+function sectionHtml(store, [key, name, late], tasks) {
   const list = tasks.filter((t) => dueBucket(t) === key)
     .sort((a, b) => String(a.due_at || '').localeCompare(String(b.due_at || '')));
   if (!list.length) return '';
-  return `<div class="stack ls-sec"><div class="row ls-sec-head"><span class="h2" ${color ? `style="color:${color}"` : ''}>${name}</span>
-    <span class="sub">${list.length} ${list.length === 1 ? 'task' : 'tasks'}</span></div>
+  return `<div class="stack ls-sec"><div class="section-title ${late ? 'late' : ''}">${name}</div>
     <div class="card flush">${list.map((t) => rowHtml(store, t)).join('')}</div></div>`;
 }
 
@@ -58,8 +57,7 @@ function paint(root, ctx) {
   root.innerHTML = `<div class="screen pad ls-screen stack">
     ${topBar(store, 'Tasks', 'list')}
     ${statusTabs(base)}
-    ${chips('due', DUE_CHIPS, filters.due)}
-    ${deptSelect(store, filters.dept)}
+    ${filterRow(store, DUE_CHIPS, filters.due, filters.dept)}
     ${body || '<div class="card bd-empty">Nothing matches these filters.</div>'}
     ${bottomNav(ctx.role, 'board')}
   </div>`;

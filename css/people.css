@@ -4,7 +4,7 @@
 .sh { display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(150px + var(--safe-b)); }
 .sh-card { background: #fff; border: 1px solid var(--field); border-radius: var(--radius-card); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .sh-head { justify-content: space-between; }
-.sh-name { font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 18px; }
+.sh-name { font-family: var(--font-head); font-weight: 700; font-size: 18px; }
 .sh-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 64px; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
 .sh-title { font-weight: 600; }
 .sh-who { color: var(--text-2); }
@@ -18,18 +18,17 @@
 
 /* ---------- People ---------- */
 .pp { display: flex; flex-direction: column; gap: 14px; }
-.pp-add { display: flex; flex-direction: column; gap: 10px; border: 1.5px solid var(--blue); }
-.pp-group { display: flex; flex-direction: column; gap: 6px; }
-.pp-ghead { padding: 0 4px; }
-.pp-row { gap: 8px; }
-.pp-info { flex: 1 1 96px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pp-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.pp-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
-.pp-status { font-size: 12px; color: var(--muted); }
-.pp-status.warn { color: #7A4E06; }
-.pp-status.bad { color: var(--red); }
-.pp-btn { min-height: 44px; padding: 0 10px; flex-shrink: 0; font-size: 13px; font-weight: 500; }
-.pp-btn[hidden] { display: none; }
+.pp-add { display: flex; flex-direction: column; gap: 10px; }
+.pp-row { width: 100%; min-height: 56px; background: none; border: 0; border-top: 1px solid var(--line-soft); font: inherit; text-align: left; cursor: pointer; padding: 8px 0; }
+.pp-row:first-child { border-top: none; }
+.pp-del { min-height: 56px; padding: 8px 0; }
+.pp-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pp-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-st.warn { color: #7A4E06; }
+.pp-st.bad { color: var(--red); }
+.pp-chev { color: var(--muted); display: flex; flex-shrink: 0; }
+.pp-btn { min-height: 44px; padding: 0 14px; flex-shrink: 0; font-size: 14px; font-weight: 500; }
 .pp-lead { font-size: 14px; color: var(--text-2); }
 .pp-move { flex-wrap: wrap; }
 .pp-owner { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; padding: 0 8px; max-width: 100%; }

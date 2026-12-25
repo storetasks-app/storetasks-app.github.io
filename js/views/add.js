@@ -12,6 +12,10 @@ const toLocalInput = (iso) => {
 };
 const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 
+const ADDED_KEY = 'st-added-once';
+const addedOnce = () => { try { return !!localStorage.getItem(ADDED_KEY); } catch { return false; } };
+const markAdded = () => { try { localStorage.setItem(ADDED_KEY, '1'); } catch { /* private mode: skip */ } };
+
 const firstWord = (name) => String(name || '').trim().split(/\s+/)[0];
 
 function examples(store) {
@@ -44,14 +48,15 @@ function resultCard(store, r, ownerOpts) {
       <label class="field" id="w-owner">Owner<select id="f-owner">${optionHtml(ownerOpts, r.owner_id)}</select></label>
       <label class="field" id="w-due">Due<input id="f-due" type="datetime-local" value="${esc(toLocalInput(r.due_at))}"></label>
     </div>
-    <label class="field">Department<select id="f-dept" class="add-dept">${optionHtml(deptOpts, r.department_id)}</select></label>
+    <button type="button" class="btn-text add-change" id="add-dept-link">Change department</button>
+    <label class="field" id="w-dept" hidden>Department<select id="f-dept" class="add-dept">${optionHtml(deptOpts, r.department_id)}</select></label>
     <label class="field">Details for the ask (optional)<textarea id="f-ask" rows="3" placeholder="Anything they should know"></textarea></label>
     <div class="muted" id="add-hint"></div>
     <div class="add-warn" id="add-warn"></div>
   </div>
   <div class="grid2">
-    <button class="btn btn-outline btn-big" id="add-save">Save</button>
-    <button class="btn btn-primary btn-big" id="add-save-text">Save and text it</button>
+    <button class="btn btn-primary btn-big" id="add-save">Save</button>
+    <button class="btn btn-big" id="add-save-text">Save and text it</button>
   </div>`;
 }
 
@@ -65,7 +70,7 @@ export default {
       <h1 class="h1">New task</h1>
       <label class="field add-say">Type it, or tap the mic on your keyboard
         <textarea id="add-text" rows="3" placeholder="Harper build the berry display Friday 3pm"></textarea></label>
-      <div class="chips"><span class="muted">Try:</span>${examples(store).map((e, i) => `<button class="chip" data-ex="${i}">${esc(e)}</button>`).join('')}</div>
+      ${addedOnce() ? '' : `<div class="chips"><span class="muted">Try:</span>${examples(store).map((e, i) => `<button class="chip" data-ex="${i}">${esc(e)}</button>`).join('')}</div>`}
       <button class="btn btn-primary btn-big" id="add-run">Fill in the details</button>
       <div id="add-out" class="stack"></div>
     </div></div>`;
@@ -80,9 +85,9 @@ export default {
       const [bg, fg] = deptColors(dept);
       Object.assign($('#f-dept').style, { background: bg, color: fg, fontWeight: 700 });
       const deptName = store.dept(Number($('#f-dept').value))?.name;
-      $('#add-hint').textContent = state.fromDept && deptName ? `Owner filled in as ${deptName}'s department manager. Change it if needed.` : '';
-      const miss = [!owner && 'no name or department found, so pick an owner', !due && 'no day or time found, so pick one'].filter(Boolean);
-      $('#add-warn').textContent = miss.length ? `Heads up: ${miss.join(', ')}.` : '';
+      $('#add-hint').textContent = state.fromDept && deptName ? `Owner set from ${deptName}.` : '';
+      const miss = [!owner && 'an owner', !due && 'a due time'].filter(Boolean);
+      $('#add-warn').textContent = miss.length ? `Pick ${miss.join(' and ')}.` : '';
     };
 
     const fill = () => {
@@ -104,6 +109,7 @@ export default {
           title, owner_id: $('#f-owner').value || null, department_id: dept ? Number(dept) : null,
           due_at: fromLocalInput($('#f-due').value), ask_text: $('#f-ask').value.trim() || null
         });
+        markAdded();
         go('#/task/' + row.id);
         if (andText) await shareText(shareMessage(row));
       } catch (e) {
@@ -115,6 +121,7 @@ export default {
     root.addEventListener('click', (e) => {
       const ex = e.target.closest('[data-ex]');
       if (ex) { $('#add-text').value = exs[+ex.dataset.ex]; fill(); }
+      else if (e.target.closest('#add-dept-link')) { $('#w-dept').hidden = false; e.target.closest('#add-dept-link').hidden = true; }
       else if (e.target.closest('#add-run')) fill();
       else if (e.target.closest('#add-save-text')) save(true);
       else if (e.target.closest('#add-save')) save(false);

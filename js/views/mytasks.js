@@ -2,8 +2,6 @@
 import { esc, fmtDue, dueBucket, statusPill, bottomNav, toast } from '../ui.js';
 import { installStrip, bindInstall } from '../install.js';
 
-const ROLE_LABEL = { admin: 'Store manager', leader: 'Assistant store leader', dept_manager: 'Department manager' };
-
 const byDue = (a, b) => {
   if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
   if (!a.due_at !== !b.due_at) return a.due_at ? -1 : 1;
@@ -20,37 +18,41 @@ function extras(store, id) {
 }
 
 function buttons(t) {
-  if (t.status === 'done') return `<button class="btn" data-set="todo" data-id="${esc(t.id)}">Reopen</button>`;
-  const start = t.status === 'todo' ? `<button class="btn btn-outline" data-set="doing" data-id="${esc(t.id)}">Start</button>` : '';
-  return `${start}<button class="btn btn-primary" data-set="done" data-id="${esc(t.id)}">Done</button>`;
+  const id = esc(t.id);
+  if (t.status === 'done') return `<button class="btn-text btn" data-set="todo" data-id="${id}">Reopen</button>`;
+  const start = t.status === 'todo' ? `<button class="btn" data-set="doing" data-id="${id}">Start</button>` : '';
+  return `${start}<button class="btn btn-primary" data-set="done" data-id="${id}">Done</button>`;
 }
 
 function card(store, t) {
   const late = dueBucket(t) === 'o';
+  const extra = extras(store, t.id);
   return `<div class="card mt-card">
     <a class="mt-link" href="#/task/${esc(t.id)}">
       <span class="mt-title">${esc(t.title)}</span>
       <span class="mt-due ${late ? 'late' : ''}">${esc(fmtDue(t))}</span>
     </a>
-    <div class="row">${statusPill(t.status)}<span class="mt-extras">${esc(extras(store, t.id))}</span><span class="spacer"></span>${buttons(t)}</div>
+    <div class="row">${statusPill(t.status)}${extra ? `<span class="mt-extras">${esc(extra)}</span>` : ''}<span class="spacer"></span>${buttons(t)}</div>
   </div>`;
 }
 
-function headerLine(ctx) {
-  const dept = ctx.store.dept(ctx.me.department_id);
-  const day = new Date().toLocaleDateString('en-US', { weekday: 'long' });
-  return `${day} · ${ctx.me.name} · ${dept ? dept.name : ROLE_LABEL[ctx.role] || ''}`;
+// "Store manager" greets as Ziggy and IT as "there"; everyone else by first name.
+function greeting(me) {
+  if (me.name === 'Store manager') return 'Hi Ziggy';
+  if (me.name === 'IT') return 'Hi there';
+  return `Hi ${esc(String(me.name || '').trim().split(/\s+/)[0] || 'there')}`;
 }
 
 function draw(root, ctx) {
   const { store } = ctx;
   const mine = store.openTasks().filter((t) => t.owner_id === ctx.me.id).sort(byDue);
   const open = mine.filter((t) => t.status !== 'done').length;
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   root.innerHTML = `<div class="screen">
     <div class="mt-head">
-      <div class="sub">${esc(headerLine(ctx))}</div>
-      <h1 class="h1">My tasks</h1>
-      <div class="sub">${open} open · soonest first</div>
+      <div class="muted">${esc(today)}</div>
+      <h1 class="h1">${greeting(ctx.me)}</h1>
+      <div class="muted">${open} open</div>
     </div>
     <div class="mt-body">
       ${installStrip()}

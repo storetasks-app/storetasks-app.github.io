@@ -6,7 +6,10 @@
   --bg: #F5F6F8; --card: #FFFFFF; --line: #E2E4E8; --line-soft: #EEF0F3; --field: #CDD1D8;
   --text: #111111; --text-2: #3D3E40; --muted: #636466; --red: #B42318; --red-line: #F0C8C3; --late-bg: #FDE3E0; --late-fg: #8F1D12;
   --role-admin: #124A87; --role-leader: #5B3FB5; --role-dept: #0F6E63;
-  --radius: 4px; --radius-card: 16px;
+  --radius: 10px; --radius-card: 14px;
+  --font-head: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --shadow: 0 1px 2px rgba(17, 24, 39, .06), 0 1px 1px rgba(17, 24, 39, .04);
+  --fill: #EEF0F3;
   --safe-b: env(safe-area-inset-bottom, 0px);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text); background: var(--bg);
@@ -33,20 +36,20 @@ input, select, textarea { font-size: 16px; }
 .loading { padding: 80px 20px; text-align: center; color: var(--muted); }
 
 /* ---------- type ---------- */
-.h1 { margin: 0; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 30px; line-height: 1.1; }
-.h2 { margin: 0; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 20px; }
+.h1 { margin: 0; font-family: var(--font-head); font-weight: 700; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
+.h2 { margin: 0; font-family: var(--font-head); font-weight: 700; font-size: 20px; letter-spacing: -.01em; }
 .lead { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
 .muted { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0; }
-.label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .sub { font-size: 14px; color: var(--muted); }
 .late { color: var(--red); }
-.brand { display: flex; align-items: center; gap: 10px; font-family: Nunito, system-ui, sans-serif; font-weight: 800; font-size: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 700; font-size: 18px; }
 .brand-mark { width: 36px; height: 36px; border-radius: var(--radius); background: var(--blue); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; }
 
 /* ---------- surfaces ---------- */
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 14px; }
+.card { background: var(--card); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow); }
 .card.flush { padding: 0 12px; }
-.ask { background: var(--ask-bg); border: 1px solid var(--ask-border); border-radius: var(--radius-card); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.ask { background: var(--ask-bg); border-radius: var(--radius-card); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .list-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; min-height: 44px; border-top: 1px solid var(--line-soft); text-decoration: none; color: var(--text); }
 .list-row:first-child { border-top: none; }
 .kv { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); font-size: 15px; }
@@ -61,16 +64,19 @@ input, select, textarea { font-size: 16px; }
 .av.sm { width: 28px; height: 28px; font-size: 11px; }
 
 /* ---------- buttons (all at least 44px tall: easy to tap) ---------- */
-.btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--text); cursor: pointer; }
-.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; font-family: Nunito, system-ui, sans-serif; font-weight: 800; }
+.btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid transparent; background: var(--fill); font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--text); cursor: pointer; }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn-outline { border-color: var(--blue); color: var(--blue); }
-.btn-danger { border-color: var(--red-line); color: var(--red); }
+.btn-danger { background: #FCECEA; color: var(--red); }
 .btn-danger-solid { background: var(--red); border-color: var(--red); color: #fff; }
 .btn-text { border: none; background: none; color: var(--blue); padding: 0 6px; }
 .btn-text.red { color: var(--red); }
 .btn-big { min-height: 52px; font-size: 16px; }
 .btn[disabled] { opacity: .5; cursor: default; }
-.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; font-weight: 600; font-size: 15px; }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-right: 8px; text-decoration: none; font-weight: 600; font-size: 17px; }
+/* round icon-only button: <button class="icon-btn" aria-label="More">…svg…</button> */
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; text-decoration: none; }
+.icon-btn:active { background: var(--fill); }
 
 /* segmented control: <div class="seg"><button class="on">A</button><button>B</button></div> */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: #E8EBEF; border-radius: var(--radius); padding: 3px; gap: 3px; }
@@ -78,8 +84,9 @@ input, select, textarea { font-size: 16px; }
 .seg > .on { background: #fff; color: var(--text); font-weight: 700; }
 
 /* filter chips */
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { min-height: 36px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--field); background: #fff; font-weight: 600; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex-shrink: 0; min-height: 36px; padding: 0 14px; border-radius: 999px; border: none; background: var(--fill); white-space: nowrap; font-weight: 600; font-size: 13px; color: var(--text-2); cursor: pointer; }
 .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 
 /* status buttons on a task: three across */
@@ -89,11 +96,11 @@ input, select, textarea { font-size: 16px; }
 
 /* ---------- forms ---------- */
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.field input, .field select, .field textarea { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--field); padding: 0 10px; background: #fff; color: var(--text); font-weight: 500; }
+.field input, .field select, .field textarea { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--line); padding: 0 10px; background: #fff; color: var(--text); font-weight: 500; }
 .field textarea { padding: 10px; resize: vertical; min-height: 88px; }
 .field.bad { color: var(--red); }
 .field.bad input, .field.bad select { border-color: var(--red); }
-.quick-box { min-height: 52px; border-radius: var(--radius); background: #fff; border: 1.5px solid var(--blue); display: flex; align-items: center; gap: 10px; padding: 0 14px; text-decoration: none; color: var(--muted); font-size: 15px; }
+.quick-box { min-height: 48px; border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); border: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-decoration: none; color: var(--muted); font-size: 15px; }
 
 /* ---------- bottom nav ---------- */
 .nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(68px + var(--safe-b)); padding-bottom: var(--safe-b); background: #fff; border-top: 1px solid var(--line); display: grid; z-index: 10; }
@@ -108,5 +115,19 @@ input, select, textarea { font-size: 16px; }
 .offline { position: sticky; top: 0; z-index: 20; background: #FFF6D6; color: #6B5300; font-size: 13px; padding: 8px 12px; text-align: center; border-bottom: 1px solid #EBD88F; }
 .install-strip { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: var(--radius); background: var(--blue-tint); color: var(--blue-dark); font-size: 13px; font-weight: 600; }
 .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.45; }
+
+/* status: a small colored dot and a plain word. statusPill() in ui.js makes these. */
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.status i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+/* action menu: actionMenu() in ui.js. A list of full-width rows inside a sheet. */
+.menu-list { display: flex; flex-direction: column; background: #fff; border-radius: var(--radius-card); overflow: hidden; }
+.menu-list button { min-height: 52px; border: none; background: none; text-align: left; padding: 0 16px; font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 12px; color: var(--text); cursor: pointer; }
+.menu-list button + button { border-top: 1px solid var(--line-soft); }
+.menu-list button.red { color: var(--red); }
+.menu-list button:active { background: var(--fill); }
+
+/* section heading: plain text above a group */
+.section-title { font-size: 13px; font-weight: 600; color: var(--muted); padding: 0 4px; margin: 8px 0 -4px; }
 
 /* ===== Screen-specific rules go below this line, one block per screen ===== */

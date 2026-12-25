@@ -113,3 +113,13 @@ Media:
 
 - Unit tests run with Node: `node --test "tests/*.test.mjs"`
 - Demo mode: serve the folder (`npx serve` or `python -m http.server`), then open `/?demo=leader#/board`.
+
+## Design rules (Dec 25 redesign)
+
+- **Quiet by default.** One solid `.btn-primary` per screen at most. Other buttons are `.btn` (soft grey fill, no border) or `.btn-text`. Cards have no borders, just `.card` (white with a soft shadow).
+- **Hide secondary actions.** Use `actionMenu([{ label, icon, red, onClick }])` from `ui.js` behind an `.icon-btn` with `ICONS.more` (⋯).
+- **No explanation text** on screens. If a control isn't allowed, hide it.
+- **Status:** `statusPill(status)` gives a dot and a word. Only department pills use department colors.
+- **Headings:** `.h1` and `.h2` use the system font (`--font-head`). There's no web font.
+- **Filters:** `.chips` is one row that scrolls sideways.
+- **Plain section headings:** `.section-title`, not colored pills.

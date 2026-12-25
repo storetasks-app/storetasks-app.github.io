@@ -25,8 +25,9 @@ export const deptPill = (dept) => {
 };
 
 export const STATUS = { todo: 'To do', doing: 'In progress', done: 'Done' };
-export const STATUS_PILL = { todo: ['#EEF0F3', '#3D3E40'], doing: ['#FDF0D5', '#7A4E06'], done: ['#E3F1DA', '#2F5A12'] };
-export const statusPill = (s) => `<span class="pill" style="background:${STATUS_PILL[s][0]};color:${STATUS_PILL[s][1]}">${STATUS[s]}</span>`;
+export const STATUS_DOT = { todo: '#9AA0A8', doing: '#E0A100', done: '#3C8C2C' };
+// A small colored dot plus the status word.
+export const statusPill = (s) => `<span class="status"><i style="background:${STATUS_DOT[s]}"></i>${STATUS[s]}</span>`;
 
 // ---- Dates (phone's local time; everyone is in the store's time zone) ----
 const DAY = 86400000;
@@ -93,6 +94,30 @@ export function sheet(html, { onClose } = {}) {
   document.body.appendChild(wrap);
   return { el: wrap.querySelector('.sheet'), close };
 }
+
+// iPhone-style action menu: a list of rows in a bottom sheet.
+// items: [{ label, icon?, red?, onClick }]. Returns the sheet.
+export function actionMenu(items, title = '') {
+  const s = sheet(`${title ? `<div class="label" style="padding:0 4px">${esc(title)}</div>` : ''}
+    <div class="menu-list">${items.map((it, i) => `<button data-i="${i}" class="${it.red ? 'red' : ''}">${it.icon ? icon(it.icon, 20) : ''}${esc(it.label)}</button>`).join('')}</div>
+    <div class="menu-list"><button data-close style="justify-content:center;font-weight:600">Cancel</button></div>`);
+  s.el.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { s.close(); items[+b.dataset.i].onClick(); }));
+  return s;
+}
+
+// Common icon paths (24px grid) for screens to share.
+export const ICONS = {
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  share: 'M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1',
+  phone: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z',
+  person: 'M12 4.5a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 20a7 7 0 0114 0',
+  clock: 'M12 7v5l3 2M12 3a9 9 0 110 18 9 9 0 010-18z',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
+  mic: 'M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3',
+  note: 'M5 4h14v12l-4 4H5zM15 20v-4h4',
+  chevron: 'M9 6l6 6-6 6'
+};
 
 // ---- Navigation ----
 export const go = (hash) => { if (location.hash !== hash) location.hash = hash; else window.dispatchEvent(new HashChangeEvent('hashchange')); };

@@ -68,7 +68,7 @@ export function openInstallSheet() {
   if (deferred) { promptInstall().catch(() => {}); return; }
   const c = CASES[inApp ? 'inapp' : isIOS ? 'iphone' : 'android'];
   const s = sheet(`
-    <div style="font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:20px">${c.title}</div>
+    <div style="font-family:var(--font-head);font-weight:700;font-size:20px">${c.title}</div>
     <ol class="steps">${c.steps.map((t) => `<li>${t}</li>`).join('')}</ol>
     <button type="button" class="btn btn-primary btn-big" data-act>${c.action}</button>
     <div style="font-size:13px;color:#636466;text-align:center">Skip for now: it works in the browser too.</div>`);

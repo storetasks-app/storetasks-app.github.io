@@ -4,3 +4,6 @@
 .add-warn:empty, #add-hint:empty { display: none; }
 .add-dept { font-weight: 700; }
 #add-out:empty { display: none; }
+
+.add-change { align-self: flex-start; min-height: 36px; padding: 0; }
+#w-dept[hidden] { display: none; }

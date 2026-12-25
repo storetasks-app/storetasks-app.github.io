@@ -1,8 +1,7 @@
 // "Board": one swimlane per department, three status columns, drag a card to change its status.
 // Also exports the header and filter helpers that the List screen shares.
-import { esc, initials, deptColors, fmtDueShort, dueBucket, bottomNav, icon, toast, STATUS } from '../ui.js';
+import { esc, deptColors, fmtDueShort, dueBucket, bottomNav, icon, ICONS, toast, STATUS } from '../ui.js';
 
-const SHARE_ICON = 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7';
 const BOARD_ICON = 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z';
 const LIST_ICON = 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01';
 const PLUS_ICON = 'M12 5v14M5 12h14';
@@ -21,7 +20,7 @@ export const sameDept = (t, dept) => !dept || (dept === 'none' ? t.department_id
 
 export function topBar(store, title, active) {
   const share = store.can.assign
-    ? `<a class="btn btn-outline" href="#/share">${icon(SHARE_ICON, 18)}Share this view</a>` : '';
+    ? `<a class="icon-btn" href="#/share" aria-label="Share this view">${icon(ICONS.share, 22)}</a>` : '';
   const quick = store.can.assign
     ? `<a class="quick-box" href="#/add">${icon(PLUS_ICON, 20)}<span class="spacer">Type or say a task…</span>${icon(MIC_ICON, 20)}</a>` : '';
   const seg = (on, href, label, d) => `<a href="${href}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${icon(d, 16)}${label}</a>`;
@@ -30,15 +29,14 @@ export function topBar(store, title, active) {
     ${quick}`;
 }
 
-export function chips(attr, options, current) {
-  return `<div class="chips">${options.map(([k, label]) =>
-    `<button class="chip ${k === current ? 'on' : ''}" data-${attr}="${k}">${label}</button>`).join('')}</div>`;
-}
-
-export function deptSelect(store, current) {
-  const opts = [['', 'All departments'], ...store.state.departments.map((d) => [String(d.id), d.name]), ['none', 'No department']];
-  return `<label class="field">Department<select data-dept>${opts.map(([v, l]) =>
-    `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+// One scrolling row: the due chips, then the department as a chip-shaped dropdown.
+export function filterRow(store, options, due, dept) {
+  const chips = options.map(([k, label]) =>
+    `<button class="chip ${k === due ? 'on' : ''}" data-due="${k}">${label}</button>`).join('');
+  const depts = [['', 'All departments'], ...store.state.departments.map((d) => [String(d.id), d.name]), ['none', 'No department']];
+  const select = `<select class="chip chip-select ${dept ? 'on' : ''}" data-dept aria-label="Department">${depts.map(([v, l]) =>
+    `<option value="${esc(v)}" ${v === dept ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="chips">${select}${chips}</div>`;
 }
 
 // ---------- board ----------
@@ -55,10 +53,9 @@ function passesDue(t, due) {
 function cardHtml(store, t, zoom) {
   const late = dueBucket(t) === 'o' && t.status !== 'done';
   const [bg, fg] = late ? ['var(--late-bg)', 'var(--late-fg)'] : deptColors(store.dept(t.department_id));
-  const owner = store.person(t.owner_id);
   return `<a class="bcard ${zoom ? 'zoom' : ''} ${store.can.work(t) ? 'movable' : ''}" href="#/task/${esc(t.id)}" data-id="${esc(t.id)}" style="background:${bg};color:${fg};${t.status === 'done' ? 'opacity:.6' : ''}">
     <span class="bcard-title">${esc(t.title)}</span>
-    <span class="bcard-meta"><span class="bcard-av">${esc(initials(owner?.name))}</span>${esc(fmtDueShort(t))}</span></a>`;
+    <span class="bcard-meta">${esc(fmtDueShort(t))}</span></a>`;
 }
 
 function laneHtml(store, key, dept, tasks, zoom) {
@@ -85,8 +82,7 @@ function draw(root, ctx) {
   root.innerHTML = `<div class="screen">
     <div class="bd-top stack">
       ${topBar(store, 'Board', 'board')}
-      ${chips('due', DUE_CHIPS, filters.due)}
-      ${deptSelect(store, filters.dept)}
+      ${filterRow(store, DUE_CHIPS, filters.due, filters.dept)}
     </div>
     <div class="bd-lanes"></div>
     ${bottomNav(ctx.role, 'board')}
@@ -100,6 +96,7 @@ function drawLanes(root, ctx) {
   if (!box) { draw(root, ctx); return; }
   box.innerHTML = `<div class="bd-heads"><span>${STATUS.todo}</span><span>${STATUS.doing}</span><span>${STATUS.done}</span></div>${lanesHtml(ctx.store)}`;
   root.querySelectorAll('[data-due]').forEach((b) => b.classList.toggle('on', b.dataset.due === filters.due));
+  root.querySelector('[data-dept]')?.classList.toggle('on', !!filters.dept);
   enableDrag(root, ctx.store);
 }
 

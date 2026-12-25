@@ -1,17 +1,17 @@
 // #/people (admins only): add, invite, edit and remove people; restore deleted tasks.
-import { esc, toast, sheet, bottomNav, shareText, initials, deptColors, fmtWhen, fmtDue } from '../ui.js';
+import { esc, toast, sheet, actionMenu, bottomNav, shareText, initials, deptColors, fmtWhen, fmtDue, icon, ICONS } from '../ui.js';
 
 const GROUPS = [
-  { role: 'admin', name: 'Admins', note: 'everything', color: '#124A87', av: ['#DCE8F6', '#124A87'] },
-  { role: 'leader', name: 'Assistant store leaders', note: 'add and assign tasks', color: '#5B3FB5', av: ['#EEE9FB', '#5B3FB5'] },
-  { role: 'dept_manager', name: 'Department managers', note: 'status and updates', color: '#0F6E63', av: null }
+  { role: 'admin', name: 'Admins', av: ['#DCE8F6', '#124A87'] },
+  { role: 'leader', name: 'Assistant store leaders', av: ['#EEE9FB', '#5B3FB5'] },
+  { role: 'dept_manager', name: 'Department managers', av: null }
 ];
-const ui = { adding: false };
 let currentCtx = null;
 let currentRoot = null;
 let submitting = false; // one add at a time: the keyboard's Go key and the button can both submit
+const latestInvite = new Map(); // person id -> newest invite row, filled async
 // A sheet that redraws the screen when it closes, so changes made while it was open show up.
-const openSheet = (html) => sheet(html, { onClose: () => { if (currentRoot && !currentRoot.querySelector('#a-name')?.value.trim()) draw(currentRoot, currentCtx); } });
+const openSheet = (html) => sheet(html, { onClose: () => { if (currentRoot && !document.querySelector('.sheet-backdrop #a-name')) draw(currentRoot, currentCtx); } });
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
 const inviteMsg = (name, url) => `Hi ${first(name)}, here's your link to Store Tasks: ${url} — it works once, on your phone.`;
 const sheetOpen = () => !!document.querySelector('.sheet-backdrop');
@@ -19,60 +19,59 @@ const sheetOpen = () => !!document.querySelector('.sheet-backdrop');
 const deptOptions = (store, selected) => store.state.departments
   .map((d) => `<option value="${esc(d.id)}" ${String(d.id) === String(selected) ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
 
-function personSub(store, p, me) {
-  if (p.id === me.id) return 'You';
+function personRole(store, p) {
   if (p.role === 'dept_manager') return store.dept(p.department_id)?.name || '';
   if (p.role === 'admin') return p.name === 'IT' ? 'Backup admin' : 'Store manager';
   return '';
 }
 
+// Second line: role text plus invite status (status text fills in once invites load).
+function subHtml(store, p, me) {
+  const role = personRole(store, p);
+  const st = p.id === me.id ? { text: 'You', cls: '' } : inviteStatus(latestInvite.get(p.id));
+  const status = st ? `<span class="pp-st ${st.cls}">${esc(st.text)}</span>` : '';
+  return `${esc(role)}${role && status ? ' · ' : ''}${status}`;
+}
+
 function personRow(store, p, g, me) {
   const [bg, fg] = g.av || deptColors(store.dept(p.department_id));
-  const mine = p.id === me.id;
   return `
-    <div class="list-row pp-row" data-person="${esc(p.id)}">
+    <button class="list-row pp-row" data-person="${esc(p.id)}">
       <span class="av" style="background:${bg};color:${fg}">${esc(initials(p.name))}</span>
-      <div class="pp-info">
-        <span class="pp-name">${esc(p.name)} <span class="pp-sub">${esc(personSub(store, p, me))}</span></span>
-        <span class="pp-status" data-status="${esc(p.id)}"></span>
-      </div>
-      <button class="btn pp-btn" data-resend="${esc(p.id)}" hidden>Resend</button>
-      <button class="btn pp-btn" data-edit="${esc(p.id)}">Edit</button>
-      ${mine ? '' : `<button class="btn btn-danger pp-btn" data-remove="${esc(p.id)}">Remove</button>`}
-    </div>`;
+      <span class="pp-info">
+        <span class="pp-name">${esc(p.name)}</span>
+        <span class="pp-sub" data-sub="${esc(p.id)}">${subHtml(store, p, me)}</span>
+      </span>
+      <span class="pp-chev">${icon(ICONS.chevron, 18)}</span>
+    </button>`;
 }
 
 function groupHtml(store, g, me) {
   const people = store.state.people.filter((p) => p.active && p.role === g.role);
   if (!people.length) return '';
   return `
-    <div class="pp-group">
-      <div class="row pp-ghead"><span class="pill" style="background:${g.color};color:#fff">${esc(g.name)}</span><span class="sub">${esc(g.note)}</span></div>
-      <div class="card flush">${people.map((p) => personRow(store, p, g, me)).join('')}</div>
-    </div>`;
+    <div class="section-title">${esc(g.name)}</div>
+    <div class="card flush">${people.map((p) => personRow(store, p, g, me)).join('')}</div>`;
 }
 
 function deletedHtml(store) {
-  const rows = store.deletedTasks().sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at)).map((t) => `
-    <div class="list-row pp-row">
-      <div class="pp-info"><span class="pp-name">${esc(t.title)}</span><span class="pp-status">Deleted ${esc(fmtWhen(t.deleted_at))} · kept 30 days</span></div>
+  const tasks = store.deletedTasks().sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+  if (!tasks.length) return '';
+  const rows = tasks.map((t) => `
+    <div class="list-row pp-del">
+      <span class="pp-info"><span class="pp-name">${esc(t.title)}</span><span class="pp-sub">Deleted ${esc(fmtWhen(t.deleted_at))}</span></span>
       <button class="btn pp-btn" data-restore="${esc(t.id)}">Restore</button>
     </div>`).join('');
-  return `
-    <div class="pp-group">
-      <div class="label">Recently deleted tasks</div>
-      <div class="card flush">${rows || '<div class="list-row"><span class="muted">Nothing deleted.</span></div>'}</div>
-    </div>`;
+  return `<div class="section-title">Recently deleted</div><div class="card flush">${rows}</div>`;
 }
 
 function addFormHtml(store) {
   return `
-    <form class="card pp-add" id="addform" autocomplete="off">
+    <h2 class="h2">Add person</h2>
+    <form class="pp-add" id="addform" autocomplete="off">
       <label class="field">Name<input id="a-name" required></label>
-      <div class="stack">
-        <label class="field">Role<select id="a-role"><option value="dept_manager">Department manager</option><option value="leader">Assistant store leader</option></select></label>
-        <label class="field">Department<select id="a-dept">${deptOptions(store)}</select></label>
-      </div>
+      <label class="field">Role<select id="a-role"><option value="dept_manager">Department manager</option><option value="leader">Assistant store leader</option></select></label>
+      <label class="field">Department<select id="a-dept">${deptOptions(store)}</select></label>
       <button class="btn btn-primary btn-big" id="a-go" type="submit">Add person</button>
     </form>`;
 }
@@ -81,43 +80,41 @@ function draw(root, ctx) {
   const { store, me, role } = ctx;
   root.innerHTML = `
     <div class="screen pad pp">
-      <div class="row"><h1 class="h1">People</h1><span class="spacer"></span><button class="btn btn-primary" id="toggle">+ Add person</button></div>
-      ${ui.adding ? addFormHtml(store) : ''}
+      <div class="row"><h1 class="h1">People</h1><span class="spacer"></span><button class="btn btn-primary" id="toggle">Add</button></div>
       ${GROUPS.map((g) => groupHtml(store, g, me)).join('')}
       ${deletedHtml(store)}
     </div>
     ${bottomNav(role, 'people')}`;
-  bindAdd(root, ctx);
+  root.querySelector('#toggle').addEventListener('click', () => openAddSheet(root, store));
   bindRows(root, ctx);
-  loadInvites(root, store);
+  loadInvites(root, ctx);
 }
 
-// ---------- add form ----------
-function syncAddForm(root) {
-  const leader = root.querySelector('#a-role').value === 'leader';
-  const dept = root.querySelector('#a-dept');
+// ---------- add form (in a sheet) ----------
+function syncAddForm(el) {
+  const leader = el.querySelector('#a-role').value === 'leader';
+  const dept = el.querySelector('#a-dept');
   dept.disabled = leader;
   if (leader) dept.innerHTML = '<option value="">None: leaders have no department</option>';
-  root.querySelector('#a-go').textContent = `Add ${root.querySelector("#a-name").value.trim() ? first(root.querySelector("#a-name").value) : "person"}`;
+  const name = el.querySelector('#a-name').value.trim();
+  el.querySelector('#a-go').textContent = `Add ${name ? first(name) : 'person'}`;
 }
 
-function bindAdd(root, { store }) {
-  root.querySelector('#toggle').addEventListener('click', () => { ui.adding = !ui.adding; draw(root, currentCtx); });
-  const form = root.querySelector('#addform');
-  if (!form) return;
-  const refill = () => {
+function openAddSheet(root, store) {
+  const s = openSheet(addFormHtml(store));
+  const form = s.el.querySelector('#addform');
+  form.querySelector('#a-role').addEventListener('change', () => {
     const dept = form.querySelector('#a-dept');
-    if (form.querySelector('#a-role').value === 'dept_manager' && dept.disabled) { dept.innerHTML = deptOptions(store); }
-    syncAddForm(root);
-  };
-  form.querySelector('#a-role').addEventListener('change', refill);
-  form.querySelector('#a-name').addEventListener('input', () => syncAddForm(root));
-  form.addEventListener('submit', (e) => { e.preventDefault(); submitAdd(root, store, form); });
-  syncAddForm(root);
+    if (form.querySelector('#a-role').value === 'dept_manager' && dept.disabled) dept.innerHTML = deptOptions(store);
+    syncAddForm(form);
+  });
+  form.querySelector('#a-name').addEventListener('input', () => syncAddForm(form));
+  form.addEventListener('submit', (e) => { e.preventDefault(); submitAdd(store, form, s); });
+  syncAddForm(form);
   form.querySelector('#a-name').focus();
 }
 
-async function submitAdd(root, store, form) {
+async function submitAdd(store, form, s) {
   if (submitting) return;
   const name = form.querySelector('#a-name').value.trim();
   const role = form.querySelector('#a-role').value;
@@ -129,8 +126,7 @@ async function submitAdd(root, store, form) {
   try {
     const dept = form.querySelector('#a-dept').value;
     const { url } = await store.addPerson({ name, role, department_id: role === 'leader' ? null : (store.dept(dept)?.id ?? dept) });
-    ui.adding = false;
-    draw(root, currentCtx);
+    s.close();
     inviteReadySheet(name, url);
   } catch (e) { toast(e.message); btn.disabled = false; }
   finally { submitting = false; }
@@ -154,39 +150,44 @@ function inviteStatus(inv, now = Date.now()) {
   if (!inv) return null;
   if (inv.claimed_at) return { text: 'Joined', cls: '', joined: true };
   const left = Math.ceil((new Date(inv.expires_at) - now) / DAY);
-  if (left > 0) return { text: `Invite sent · expires in ${left} day${left === 1 ? '' : 's'}`, cls: 'warn' };
+  if (left > 0) return { text: `Invite sent · ${left} day${left === 1 ? '' : 's'} left`, cls: 'warn' };
   return { text: 'Invite expired', cls: 'bad' };
 }
 
-async function loadInvites(root, store) {
+async function loadInvites(root, ctx) {
+  const { store, me } = ctx;
   let rows;
   try { rows = await store.invites(); } catch { return; }
   if (!root.isConnected) return;
-  const latest = new Map();
-  for (const r of rows) if (!latest.has(r.person_id)) latest.set(r.person_id, r);
-  root.querySelectorAll('[data-status]').forEach((el) => {
-    const id = el.dataset.status;
-    const st = inviteStatus(latest.get(id));
-    if (st) { el.textContent = st.text; el.className = `pp-status ${st.cls}`; }
-    const p = store.person(id);
-    const btn = root.querySelector(`[data-resend="${CSS.escape(id)}"]`);
-    if (!btn) return;
-    if (st?.joined) { btn.textContent = 'New phone'; btn.dataset.joined = '1'; }
-    btn.removeAttribute('hidden');
+  latestInvite.clear();
+  for (const r of rows) if (!latestInvite.has(r.person_id)) latestInvite.set(r.person_id, r);
+  root.querySelectorAll('[data-sub]').forEach((el) => {
+    const p = store.person(el.dataset.sub);
+    if (p) el.innerHTML = subHtml(store, p, me);
   });
 }
 
 // ---------- row actions ----------
-function bindRows(root, { store }) {
+function bindRows(root, { store, me }) {
   root.querySelector('.pp').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    const d = b.dataset;
-    if (d.resend) d.joined ? newPhoneSheet(store, d.resend) : resend(store, d.resend);
-    else if (d.edit) editSheet(store, d.edit);
-    else if (d.remove) removeSheet(store, d.remove);
-    else if (d.restore) restore(store, d.restore);
+    if (b.dataset.restore) restore(store, b.dataset.restore);
+    else if (b.dataset.person) personMenu(store, b.dataset.person, me);
   });
+}
+
+function personMenu(store, id, me) {
+  const p = store.person(id);
+  if (!p) return;
+  const joined = !!latestInvite.get(id)?.claimed_at;
+  const items = [
+    joined ? { label: 'New phone', icon: ICONS.phone, onClick: () => newPhoneSheet(store, id) }
+      : { label: 'Resend invite', icon: ICONS.share, onClick: () => resend(store, id) },
+    { label: 'Edit', icon: ICONS.note, onClick: () => editSheet(store, id) }
+  ];
+  if (id !== me.id) items.push({ label: 'Remove', icon: ICONS.trash, red: true, onClick: () => removeSheet(store, id) });
+  actionMenu(items, p.name);
 }
 
 async function resend(store, id) {
@@ -250,7 +251,7 @@ function removeSheet(store, id) {
   const choices = ownerChoices(store, id);
   const rows = tasks.map((t) => `
     <div class="list-row pp-move">
-      <div class="pp-info"><span class="pp-name">${esc(t.title)}</span><span class="pp-status">${esc(fmtDue(t))}</span></div>
+      <div class="pp-info"><span class="pp-name">${esc(t.title)}</span><span class="pp-sub">${esc(fmtDue(t))}</span></div>
       <select class="pp-owner" data-task="${esc(t.id)}" aria-label="New owner for ${esc(t.title)}"><option value="">Unassigned</option>${choices}</select>
     </div>`).join('');
   const s = openSheet(`
@@ -272,8 +273,7 @@ export default {
   render(root, ctx) { currentRoot = root; currentCtx = ctx; draw(root, ctx); },
   update(root, ctx) {
     currentCtx = ctx;
-    const typing = root.querySelector('#a-name')?.value.trim();
-    if (typing || sheetOpen()) return;
+    if (sheetOpen()) return;
     draw(root, ctx);
   }
 };
