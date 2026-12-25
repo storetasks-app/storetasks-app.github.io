@@ -1,5 +1,5 @@
 // Service worker: the app opens offline; photos and voice notes are kept on the phone.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL_CACHE = 'st-shell-' + VERSION;
 const MEDIA_CACHE = 'st-media';
 const MEDIA_MAX = 200;

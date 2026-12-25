@@ -183,19 +183,41 @@ const adminHtml = () => `<div class="stack">
 
 
 // ---------- history ----------
+// Turns one history row into a plain sentence. Task edits compare before/after and name
+// every field that changed, e.g. "Riley reassigned it from Blake to Avery and changed the due date to Tue 3:00 PM".
+const KIND = { note: 'a note', photo: 'a photo', voice: 'a voice note' };
+const nameOf = (id) => C.store.person(id)?.name;
+
+function taskChanges(b, a) {
+  if (!b || !a) return [];
+  const out = [];
+  if (a.title !== b.title) out.push(`renamed it to “${a.title}”`);
+  if (a.owner_id !== b.owner_id) out.push(a.owner_id ? `reassigned it${nameOf(b.owner_id) ? ` from ${nameOf(b.owner_id)}` : ''} to ${nameOf(a.owner_id) || 'someone'}` : 'removed the owner');
+  if (a.department_id !== b.department_id) out.push(`moved it to ${C.store.dept(a.department_id)?.name || 'no department'}`);
+  if (a.due_at !== b.due_at) out.push(a.due_at ? `changed the due date to ${fmtWhen(a.due_at)}` : 'removed the due date');
+  if (a.ask_text !== b.ask_text) out.push(b.ask_text ? 'updated the ask' : 'wrote the ask');
+  return out;
+}
+
+const joinAnd = (parts) => (parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+
 function historyLine(row) {
-  const who = C.store.person(row.actor_id)?.name || 'Someone';
-  const owner = C.store.person(row.after?.owner_id)?.name;
-  const lines = {
-    created: `${who} created it${owner ? ` for ${owner}` : ''}`,
-    status: `${who} moved it to ${STATUS[row.after?.status] || 'a new status'}`,
-    reassigned: `${who} reassigned it${C.store.person(row.before?.owner_id) ? ` from ${C.store.person(row.before.owner_id).name}` : ''} to ${owner || 'no one'}`,
-    due_changed: `${who} changed the due date${row.after?.due_at ? ` to ${fmtWhen(row.after.due_at)}` : ''}`,
-    edited: `${who} edited the task`, deleted: `${who} deleted the task`, restored: `${who} restored the task`,
-    added_note: `${who} added a note`, added_photo: `${who} added a photo`, added_voice: `${who} added a voice note`,
-    edited_update: `${who} edited an update`, removed_update: `${who} removed an update`
-  };
-  return lines[row.action] || `${who} made a change`;
+  const who = nameOf(row.actor_id) || 'Someone';
+  const kind = KIND[row.after?.kind] || 'an update';
+  const author = row.after?.author_id && row.after.author_id !== row.actor_id ? `${nameOf(row.after.author_id) || 'someone'}’s ` : '';
+  switch (row.action) {
+    case 'created': return `${who} created it${nameOf(row.after?.owner_id) ? ` for ${nameOf(row.after.owner_id)}` : ''}`;
+    case 'status': return `${who} moved it to ${STATUS[row.after?.status] || 'a new status'}`;
+    case 'deleted': return `${who} deleted the task`;
+    case 'restored': return `${who} restored the task`;
+    case 'added_note': case 'added_photo': case 'added_voice': return `${who} added ${row.after?.is_ask ? `${kind} to the ask` : kind}`;
+    case 'edited_update': return `${who} edited ${author ? author + (row.after?.kind || 'update') : 'their ' + (row.after?.kind || 'update')}`;
+    case 'removed_update': return `${who} removed ${author ? author + (row.after?.kind || 'update') : kind}`;
+    default: {
+      const parts = taskChanges(row.before, row.after);
+      return parts.length ? `${who} ${joinAnd(parts)}` : `${who} edited the task`;
+    }
+  }
 }
 
 function historyRows() {
