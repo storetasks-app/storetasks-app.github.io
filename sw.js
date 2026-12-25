@@ -1,5 +1,5 @@
 // Service worker: the app opens offline; photos and voice notes are kept on the phone.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const SHELL_CACHE = 'st-shell-' + VERSION;
 const MEDIA_CACHE = 'st-media';
 const MEDIA_MAX = 200;
@@ -18,7 +18,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     // One by one so a missing file (404) doesn't spoil the rest.
-    await Promise.all(SHELL.map((url) => cache.add(url).catch(() => {})));
+    // cache: 'reload' skips the phone's 10-minute download cache, so a new version never saves old files.
+    await Promise.all(SHELL.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})));
     await self.skipWaiting();
   })());
 });

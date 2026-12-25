@@ -143,7 +143,7 @@ async function claim(token) {
 
 // ---------- start ----------
 async function start() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') registerUpdates();
   const token = new URLSearchParams(location.search).get('invite');
   let status;
   try { status = await store.init(); } catch (e) {
@@ -170,3 +170,20 @@ async function start() {
 }
 window.addEventListener('hashchange', () => { if (store.me) route(); });
 start();
+
+// Updates: check whenever the app comes back to the front (home-screen apps are rarely reopened from scratch),
+// and switch to the new version as soon as it's ready, unless someone is mid-typing.
+function registerUpdates() {
+  const hadWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadWorker || reloaded) return; // first install: nothing old to replace
+    const typing = document.activeElement?.matches('input, textarea, select');
+    if (typing) { addEventListener('blur', () => location.reload(), { once: true, capture: true }); return; }
+    reloaded = true;
+    location.reload();
+  });
+}
