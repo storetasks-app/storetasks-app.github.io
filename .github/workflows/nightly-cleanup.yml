@@ -1,0 +1,52 @@
+# Nightly cleanup at 3 AM Eastern. What it does: scripts/nightly-cleanup.mjs.
+# GitHub's schedule is UTC-only, so it starts at both 07:00 and 08:00 UTC;
+# the script lets only the one that is 3 AM Eastern in the current season do anything.
+# A failed run (including the 70% usage warning) makes GitHub email the repo owner.
+
+name: Nightly cleanup
+
+on:
+  schedule:
+    - cron: '0 7 * * *'   # 3 AM Eastern in summer (EDT)
+    - cron: '0 8 * * *'   # 3 AM Eastern in winter (EST)
+  workflow_dispatch:      # "Run workflow" button for testing
+    inputs:
+      test_warning:
+        description: 'Fail on purpose, to check the warning email arrives'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write         # only for the keep-alive file below
+
+concurrency: nightly-cleanup
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clean up and check usage
+        run: node scripts/nightly-cleanup.mjs
+        env:
+          SUPABASE_URL: https://hwjhzqmhzwzuqyrvmpxr.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SCHEDULE: ${{ github.event.schedule }}
+          TEST_WARNING: ${{ inputs.test_warning }}
+
+      # GitHub pauses scheduled jobs in repos with no commits for 60 days.
+      # If nothing has been committed for 50 days, save a tiny date file to keep it running.
+      - name: Keep the schedule alive
+        if: always()
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+            date -u +%F > .github/last-run.txt
+            git config user.name "Store Tasks"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/last-run.txt
+            git commit -m "Keep the nightly cleanup schedule active"
+            git push
+          fi

@@ -374,6 +374,15 @@ end $$;
 
 revoke all on function public.nightly_cleanup() from public, anon, authenticated;
 
+-- Usage check for the nightly job: warns at 70% of the free limits (1 GB files, 500 MB database).
+create function public.usage_report() returns table (db_bytes bigint, storage_bytes bigint)
+language sql stable security definer set search_path = public as $$
+  select pg_database_size(current_database()),
+         coalesce((select sum((metadata->>'size')::bigint) from storage.objects), 0)::bigint
+$$;
+revoke all on function public.usage_report() from public, anon, authenticated;
+grant execute on function public.usage_report() to service_role;
+
 -- ───────────────────────── Photo and voice storage ─────────────────────────
 -- Private bucket. Files up to 3 MB (photos are shrunk to ~300 KB on the phone).
 -- Files are removed by the nightly cleanup, which uses the secret key.
