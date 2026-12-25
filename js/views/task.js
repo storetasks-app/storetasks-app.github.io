@@ -7,7 +7,7 @@ import { APP_URL, LIMITS, ROLE_LABEL } from '../config.js';
 let R = null; // screen root
 let C = null; // latest ctx
 // Screen state that must survive a redraw: open editors, uploads, the recorder, history rows.
-const S = { taskId: null, editAsk: false, editUpd: null, busy: '', recorder: null, sheets: 0, hist: null, histOpen: false };
+const S = { taskId: null, editAsk: false, editUpd: null, busy: '', recorder: null, sheets: 0, hist: null, histOpen: false, newIds: new Set() };
 
 const ROLE_COLORS = { leader: ['#EEE9FB', '#5B3FB5'], admin: ['#DCE8F6', '#124A87'] };
 
@@ -217,7 +217,7 @@ function updateHtml(u) {
   const tag = roleText(p) === p?.name ? '' : roleText(p);
   return `<div class="t-update"><div class="t-upd-main">
     <div class="row t-upd-head"><b>${esc(p?.name || 'Someone')}</b>${tag ? `<span class="sub">${tag}</span>` : ''}
-      <span class="sub">· ${esc(fmtWhen(u.created_at))}${u.edited_at ? ' · edited' : ''}</span><span class="spacer"></span>${updateMenuBtn(u)}</div>
+      <span class="sub">· ${esc(fmtWhen(u.created_at))}${u.edited_at ? ' · edited' : ''}</span>${S.newIds.has(u.id) ? '<span class="t-new">New</span>' : ''}<span class="spacer"></span>${updateMenuBtn(u)}</div>
     ${mediaHtml(u)}${updateBodyHtml(u)}</div></div>`;
 }
 
@@ -454,13 +454,24 @@ function onClick(e) {
   table[act]?.();
 }
 
+// Inbox: updates I hadn't read get a "New" tag for this visit, and opening the task marks them read.
+function markSeen(t) {
+  const unseen = C.store.inboxItems().filter((u) => u.task_id === t.id && !C.store.isRead(u)).map((u) => u.id);
+  if (!unseen.length) return;
+  unseen.forEach((id) => S.newIds.add(id));
+  C.store.markRead(unseen);
+}
+
 // ---------- screen ----------
 const screen = {
   render(root, ctx) {
     R = root; C = ctx;
+    const fresh = root.onclick !== onClick; // the router clears it on every visit; live redraws keep it
     if (S.taskId !== ctx.params[0]) Object.assign(S, { taskId: ctx.params[0], editTitle: false, editAsk: false, editUpd: null, hist: null, histOpen: false });
+    if (fresh) S.newIds = new Set();
     const t = task();
     root.onclick = onClick;
+    if (t) markSeen(t);
     root.onchange = (e) => { if (e.target.dataset.inline) saveInline(e.target); };
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }
     root.innerHTML = pageHtml(t);

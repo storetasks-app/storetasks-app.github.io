@@ -1,0 +1,30 @@
+/* Store Tasks: Inbox screen, and the red count on the Inbox tab (shown on every screen). Loaded after app.css. */
+
+/* ----- Inbox tab count ----- */
+.nav-icon { position: relative; display: inline-flex; }
+.nav-badge { position: absolute; top: -6px; left: 13px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 14px; text-align: center; border: 2px solid #fff; }
+
+/* ----- inbox ----- */
+.in-unread { margin-top: -10px; }
+.in-count { font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--blue-tint); color: var(--blue-dark); }
+.in-count.late { background: var(--late-bg); color: var(--late-fg); }
+.in-body { padding: 4px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.in-row { align-items: flex-start; gap: 8px; }
+.in-row .av { width: 32px; height: 32px; font-size: 12px; }
+.in-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin: 12px -2px 0 -6px; background: transparent; }
+.in-row.is-unread .in-dot { background: var(--blue); }
+.in-title { font-weight: 500; color: var(--text-2); }
+.in-row.is-unread .in-title { font-weight: 700; color: var(--text); }
+.in-who { color: var(--text-2); }
+.in-row.is-unread .in-who { color: var(--text); }
+.in-snip { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.in-time { font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.in-row.is-unread .in-time { font-weight: 700; color: var(--blue); }
+.in-thumb { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: #E8EBEF; display: block; }
+.in-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.in-thumb img.media-missing { visibility: hidden; min-width: 0; min-height: 0; }
+.in-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 56px 24px; text-align: center; }
+.in-empty-mark { width: 72px; height: 72px; border-radius: 50%; background: var(--blue-tint); color: var(--blue); display: inline-flex; align-items: center; justify-content: center; }
+
+/* ----- task screen: the update you came for ----- */
+.t-new { font-size: 11px; font-weight: 700; color: var(--blue-dark); background: var(--blue-tint); padding: 2px 8px; border-radius: 999px; }

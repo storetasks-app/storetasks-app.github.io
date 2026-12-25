@@ -7,7 +7,7 @@
 //
 // The database enforces every permission. The `can` checks here only decide which buttons to show.
 
-import { SUPABASE_URL, SUPABASE_KEY, MEDIA_BUCKET, APP_URL } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, MEDIA_BUCKET, APP_URL, INBOX_START } from './config.js';
 import { demoData } from './demo-data.js';
 
 const CACHE_KEY = 'st-cache-v1';
@@ -18,7 +18,7 @@ const DEMO = params.get('demo');
 const PROFILE = params.get('profile') || '';
 
 const listeners = new Set();
-const state = { me: null, people: [], departments: [], tasks: [], updates: [], online: navigator.onLine, ready: false, demo: !!DEMO };
+const state = { me: null, people: [], departments: [], tasks: [], updates: [], reads: [], online: navigator.onLine, ready: false, demo: !!DEMO };
 const emit = () => listeners.forEach((fn) => fn(state));
 
 let sb = null; // Supabase client
@@ -27,8 +27,8 @@ const ready = () => { state.ready = true; emit(); };
 // ---------------- local copy and offline queue ----------------
 const save = () => {
   if (DEMO) return;
-  const { me, people, departments, tasks, updates } = state;
-  try { localStorage.setItem(CACHE_KEY + PROFILE, JSON.stringify({ me, people, departments, tasks, updates })); } catch { /* storage full: skip */ }
+  const { me, people, departments, tasks, updates, reads } = state;
+  try { localStorage.setItem(CACHE_KEY + PROFILE, JSON.stringify({ me, people, departments, tasks, updates, reads })); } catch { /* storage full: skip */ }
 };
 const loadCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY + PROFILE)) || null; } catch { return null; } };
 const wipeCache = () => { localStorage.removeItem(CACHE_KEY + PROFILE); localStorage.removeItem(QUEUE_KEY + PROFILE); };
@@ -67,7 +67,8 @@ const OPS = {
   setStatus: async (id, status) => must(await sb.from('tasks').update({ status }).eq('id', id)),
   addUpdate: async (row) => must(await sb.from('task_updates').insert(row)),
   editUpdate: async (id, body) => must(await sb.from('task_updates').update({ body }).eq('id', id)),
-  removeUpdate: async (id) => must(await sb.from('task_updates').update({ deleted_at: new Date().toISOString() }).eq('id', id))
+  removeUpdate: async (id) => must(await sb.from('task_updates').update({ deleted_at: new Date().toISOString() }).eq('id', id)),
+  markRead: async (personId, ids) => must(await sb.from('inbox_reads').upsert(ids.map((update_id) => ({ person_id: personId, update_id })), { onConflict: 'person_id,update_id', ignoreDuplicates: true }))
 };
 
 // ---------------- loading ----------------
@@ -83,13 +84,22 @@ async function refresh() {
   const myId = state.me?.person?.id;
   const mine = p.data.find((x) => x.id === myId && x.active);
   if (!mine) { signedOut(); return; }
-  Object.assign(state, { people: p.data, departments: d.data, tasks: t.data, updates: u.data, me: { person: mine, role: mine.role } });
+  const reads = await loadReads(mine.role);
+  Object.assign(state, { people: p.data, departments: d.data, tasks: t.data, updates: u.data, reads, me: { person: mine, role: mine.role } });
   save(); emit();
+}
+
+// The Inbox's read marks (store manager and leaders only). If the inbox database script hasn't been run yet,
+// keep what's on the phone rather than failing the whole refresh.
+async function loadReads(role) {
+  if (!['admin', 'leader'].includes(role)) return [];
+  const { data, error } = await sb.from('inbox_reads').select('update_id');
+  return error ? state.reads || [] : data.map((r) => r.update_id);
 }
 
 function signedOut() {
   wipeCache();
-  Object.assign(state, { me: null, people: [], departments: [], tasks: [], updates: [] });
+  Object.assign(state, { me: null, people: [], departments: [], tasks: [], updates: [], reads: [] });
   state.signedOut = true;
   emit();
 }
@@ -182,6 +192,29 @@ const updatesFor = (taskId) => state.updates.filter((u) => u.task_id === taskId 
 const photoCount = (taskId) => updatesFor(taskId).filter((u) => u.kind === 'photo').length;
 const inviteUrl = (token) => `${APP_URL}?invite=${token}`;
 
+// ---------------- inbox ----------------
+// Notes, photos and voice notes on open tasks, from anyone but me, newest first. Store manager and leaders only.
+const INBOX_KINDS = ['note', 'photo', 'voice'];
+const inboxStart = () => {
+  const added = state.me?.person?.created_at;
+  return added && added > INBOX_START ? new Date(added) : new Date(INBOX_START);
+};
+function inboxItems() {
+  if (!can.assign) return [];
+  const myId = state.me.person.id;
+  return state.updates
+    .filter((u) => !u.is_ask && !u.deleted_at && INBOX_KINDS.includes(u.kind) && u.author_id !== myId && !String(u.id).startsWith('local-'))
+    .filter((u) => { const t = task(u.task_id); return t && !t.deleted_at; })
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+// Read: opened by me, or posted before my inbox started (not counted in demo mode).
+const isRead = (u) => state.reads.includes(u.id) || (!DEMO && new Date(u.created_at) < inboxStart());
+const unreadCount = () => inboxItems().filter((u) => !isRead(u)).length;
+// Open tasks past their due time. A live list: no read marks.
+const overdueTasks = (now = new Date()) => openTasks()
+  .filter((t) => t.status !== 'done' && t.due_at && new Date(t.due_at) < now)
+  .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at)));
+
 const can = {
   get assign() { return ['admin', 'leader'].includes(state.me?.role); },
   get admin() { return state.me?.role === 'admin'; },
@@ -209,6 +242,12 @@ function addUpdate(row) {
 }
 function editUpdate(id, body) {
   return write('editUpdate', [id, body], () => { const u = state.updates.find((x) => x.id === id); if (u) { u.body = body; u.edited_at = nowIso(); } });
+}
+// Marks inbox items read. Quiet on failure: a read mark is never worth an error message.
+function markRead(ids) {
+  const fresh = ids.filter((id) => !state.reads.includes(id) && !String(id).startsWith('local-'));
+  if (!fresh.length || !can.assign) return Promise.resolve();
+  return write('markRead', [state.me.person.id, fresh], () => { state.reads = [...state.reads, ...fresh]; }).catch(() => {});
 }
 function removeUpdate(id) {
   return write('removeUpdate', [id], () => { const u = state.updates.find((x) => x.id === id); if (u) u.deleted_at = nowIso(); });
@@ -303,6 +342,7 @@ export const store = {
   on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
   person, dept, task, activePeople, openTasks, deletedTasks, updatesFor, photoCount, can,
   setStatus, addUpdate, editUpdate, removeUpdate,
+  inboxItems, isRead, unreadCount, overdueTasks, markRead,
   createTask, editTask, deleteTask, restoreTask, history,
   addPerson, resendInvite, removePerson, editPerson, inviteUrl, invites,
   upload, mediaUrl,

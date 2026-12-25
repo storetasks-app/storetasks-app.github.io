@@ -125,20 +125,34 @@ export const go = (hash) => { if (location.hash !== hash) location.hash = hash; 
 const ICON = {
   board: 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z',
   my: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
-  people: 'M9 4.5a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6'
+  people: 'M9 4.5a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6',
+  inbox: 'M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 003.4 0'
 };
 export const icon = (d, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
 
-// Bottom nav for the signed-in person's role. current: 'board' | 'my' | 'people'
+// Bottom nav for the signed-in person's role. current: 'inbox' | 'board' | 'my' | 'people'
+// The Inbox tab's red count: app.js sets it after every draw (navBadge below), and the nav keeps it on redraws.
+let navUnread = 0;
+const badgeHtml = (n) => `<span class="nav-badge" aria-label="${n} unread">${n > 99 ? '99+' : n}</span>`;
 export function bottomNav(role, current) {
   const items = {
+    inbox: { href: '#/inbox', label: 'Inbox' },
     board: { href: '#/board', label: role === 'dept_manager' ? 'Board' : 'Tasks' },
     my: { href: '#/my', label: 'My tasks' },
     people: { href: '#/people', label: 'People' }
   };
-  const keys = role === 'dept_manager' ? ['my', 'board'] : role === 'leader' ? ['board', 'my'] : ['board', 'my', 'people'];
+  const keys = role === 'dept_manager' ? ['my', 'board'] : role === 'leader' ? ['inbox', 'board', 'my'] : ['inbox', 'board', 'my', 'people'];
   return `<nav class="nav" style="grid-template-columns:repeat(${keys.length},minmax(0,1fr))">${keys.map((k) =>
-    `<a href="${items[k].href}" class="${k === current ? 'on' : ''}" ${k === current ? 'aria-current="page"' : ''}>${icon(ICON[k])}${items[k].label}</a>`).join('')}</nav>`;
+    `<a href="${items[k].href}" class="${k === current ? 'on' : ''}" ${k === current ? 'aria-current="page"' : ''}><span class="nav-icon">${icon(ICON[k])}${k === 'inbox' && navUnread ? badgeHtml(navUnread) : ''}</span>${items[k].label}</a>`).join('')}</nav>`;
+}
+
+// Puts the unread count on the Inbox tab, or takes it off at zero.
+export function navBadge(unread) {
+  navUnread = unread;
+  const spot = document.querySelector('.nav a[href="#/inbox"] .nav-icon');
+  if (!spot) return;
+  spot.querySelector('.nav-badge')?.remove();
+  if (unread) spot.insertAdjacentHTML('beforeend', badgeHtml(unread));
 }
 
 export const backLink = (href = '#/board', label = 'Board') =>
@@ -147,7 +161,7 @@ export const backLink = (href = '#/board', label = 'Board') =>
 // Back link to the list screen you came from (My tasks, Board or Tasks list).
 export function backToList(role) {
   const href = sessionStorage.getItem('st-back') || (role === 'dept_manager' ? '#/my' : '#/board');
-  const label = { my: 'My tasks', board: 'Board', list: 'Tasks' }[href.split('/')[1]] || 'Back';
+  const label = { my: 'My tasks', board: 'Board', list: 'Tasks', inbox: 'Inbox' }[href.split('/')[1]] || 'Back';
   return backLink(href, label);
 }
 

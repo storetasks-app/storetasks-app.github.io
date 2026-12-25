@@ -1,14 +1,14 @@
 // Service worker: the app opens offline; photos and voice notes are kept on the phone.
-const VERSION = 'v20'; // keep equal to APP_VERSION in js/config.js
+const VERSION = 'v21'; // keep equal to APP_VERSION in js/config.js
 const SHELL_CACHE = 'st-shell-' + VERSION;
 const MEDIA_CACHE = 'st-media';
 const MEDIA_MAX = 200;
 
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
-  'css/app.css', 'css/board.css', 'css/task.css', 'css/add.css', 'css/people.css', 'css/install.css',
+  'css/app.css', 'css/board.css', 'css/task.css', 'css/add.css', 'css/people.css', 'css/install.css', 'css/inbox.css',
   'js/app.js', 'js/store.js', 'js/ui.js', 'js/config.js', 'js/demo-data.js', 'js/parse.js', 'js/media.js', 'js/install.js',
-  'js/views/mytasks.js', 'js/views/board.js', 'js/views/list.js', 'js/views/task.js',
+  'js/views/inbox.js', 'js/views/mytasks.js', 'js/views/board.js', 'js/views/list.js', 'js/views/task.js',
   'js/views/add.js', 'js/views/share.js', 'js/views/people.js', 'js/views/welcome.js',
   'vendor/supabase-2.121.0.js', 'vendor/sortable-1.15.7.min.js', 'vendor/html-to-image-2.3.5.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'

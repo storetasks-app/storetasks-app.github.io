@@ -44,5 +44,19 @@ export function demoData(roleParam) {
     { id: 'u1', task_id: 't2', author_id: mgr('Produce').id, kind: 'note', body: 'Short on blueberries. Used raspberries instead. Is that ok?', created_at: at(0, 9, 5), is_ask: false },
     { id: 'u2', task_id: 't2', author_id: 'p-l1', kind: 'note', body: 'Yes, that works.', created_at: at(0, 9, 20), is_ask: false }
   ];
-  return { me: { person: me, role }, people, departments, tasks, updates };
+  // Inbox samples: updates from department managers, counted back from now so "Today" is never in the future.
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const up = (id, t, kind, min, extra = {}) => ({ id, task_id: t, author_id: tasks.find((x) => x.id === t).owner_id, kind, created_at: ago(min), is_ask: false, ...extra });
+  updates.push(
+    up('u3', 't6', 'photo', 12, { body: 'End-cap is up. Signs going on after lunch.', media_path: 'demo/endcap.jpg', thumb_path: 'demo/endcap_t.jpg' }),
+    up('u4', 't8', 'voice', 55, { media_path: 'demo/slicer.webm', duration_s: 24 }),
+    up('u5', 't0', 'note', 140, { body: 'Rotated. Two cases too ripe, marked down.' }),
+    up('u6', 't13', 'note', 60 * 20, { body: 'Ice machine is slow. Used the backup bin for now.' }),
+    up('u7', 't15', 'photo', 60 * 26, { body: 'Front table done. Moving the rest to the entrance tomorrow.', media_path: 'demo/poinsettia.jpg', thumb_path: 'demo/poinsettia_t.jpg' }),
+    up('u8', 't10', 'voice', 60 * 29, { media_path: 'demo/cheese.webm', duration_s: 41 }),
+    up('u9', 't18', 'note', 60 * 70, { body: 'Half done. Truck came late, finishing tonight.' })
+  );
+  updates.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const reads = ['u1', 'u5', 'u7', 'u8', 'u9']; // already opened in the demo
+  return { me: { person: me, role }, people, departments, tasks, updates, reads };
 }

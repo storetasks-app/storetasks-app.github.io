@@ -39,7 +39,7 @@ Rules:
 - Navigate with links (`href="#/task/ID"`) or `go('#/board')` from `ui.js`.
 - Show or hide buttons with `store.can.assign` (admin or leader) and `store.can.admin`. The database enforces the real rules either way.
 - Errors from `store` writes are `Error` objects with readable messages: show them with `toast(e.message)`.
-- Wrap each screen in `<div class="screen">…</div>` and end it with `bottomNav(role, 'board'|'my'|'people')`. Detail screens like task, add and share use `backLink()` instead of a nav.
+- Wrap each screen in `<div class="screen">…</div>` and end it with `bottomNav(role, 'inbox'|'board'|'my'|'people')`. The Inbox tab's red count is added by `app.js` after every draw (`navBadge`). Detail screens like task, add and share use `backLink()` instead of a nav.
 - Use the classes in `css/app.css` first. Put screen-only rules in your own `css/<group>.css`; never edit `app.css`.
 - Touch targets are at least 44px. Text inputs are at least 16px.
 
@@ -54,6 +54,9 @@ Read:
 - `store.updatesFor(taskId)`: newest first, deleted left out. Includes the ask's media (`is_ask: true`)
 - `store.photoCount(taskId)`
 - `store.history(taskId)`: async, activity rows `{ action, actor_id, at, before, after }`
+- `store.inboxItems()`: notes, photos and voice notes on open tasks from anyone but me, newest first. Empty for department managers
+- `store.isRead(update)`, `store.unreadCount()`: read means opened by me, or posted before `INBOX_START` (or before I was added)
+- `store.overdueTasks()`: open tasks past their due time, soonest first
 - `store.can.assign`, `store.can.admin`, `store.can.work(task)`: change status and add updates (admins and leaders on any task; department managers only on tasks they own)
 
 Write (these work offline and are queued):
@@ -61,6 +64,7 @@ Write (these work offline and are queued):
 - `addUpdate({ task_id, kind, body?, media_path?, thumb_path?, duration_s?, is_ask? })`
 - `editUpdate(id, body)`
 - `removeUpdate(id)`
+- `markRead(updateIds)`: Inbox read marks for me. Never throws
 
 Write (these need a signal):
 - `createTask({ title, owner_id, department_id, due_at, ask_text })` returns the row
@@ -72,7 +76,7 @@ Write (these need a signal):
 - `editPerson(id, patch)`
 - `invites()`: admin only, async. Rows `{ person_id, created_at, expires_at, claimed_at }`, newest first
 
-Routes: `#/my`, `#/board` (optional `#/board/<departmentId>` preselects that department's filter), `#/list`, `#/task/<id>`, `#/add`, `#/share`, `#/people`, `#/welcome`.
+Routes: `#/inbox` (store manager and leaders; their home screen), `#/my`, `#/board` (optional `#/board/<departmentId>` preselects that department's filter), `#/list`, `#/task/<id>`, `#/add`, `#/share`, `#/people`, `#/welcome`.
 
 ## Media API (`js/media.js`)
 
@@ -108,6 +112,7 @@ Media:
   - at most 6 photos per task, ask included (`LIMITS.photosPerTask`)
   - voice notes up to 120 seconds, with a countdown for the last 15
 - **Done tasks:** they're deleted the night after the day they're finished. There's no archive.
+- **Inbox:** store manager and leaders only, first tab and home screen. Only updates notify (note, photo, voice note), not status changes. Read marks are per person in `inbox_reads`. Overdue tasks are a separate live list and never add to the red count. Opening a task marks its updates read and tags them "New" for that visit. No phone push.
 - Only admins see People and Recently deleted. Only admins and leaders see Quick add, Share, "Text it", Reassign and Edit ask.
 
 ## Testing

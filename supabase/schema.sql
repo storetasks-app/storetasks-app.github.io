@@ -196,6 +196,20 @@ create policy upd_edit on public.task_updates for update to authenticated
 -- History: everyone reads. Written only by the triggers below.
 create policy act_read on public.activity for select to authenticated using (public.is_member());
 
+-- Inbox read marks: one row per person per update opened. Each person sees and adds only their own.
+-- Rows go with their update when the nightly cleanup deletes a task. (Also in update-2026-12-25-inbox.sql.)
+create table public.inbox_reads (
+  person_id uuid not null default public.me() references public.people(id) on delete cascade,
+  update_id uuid not null references public.task_updates(id) on delete cascade,
+  read_at   timestamptz not null default now(),
+  primary key (person_id, update_id)
+);
+create index inbox_reads_update_idx on public.inbox_reads (update_id);
+alter table public.inbox_reads enable row level security;
+grant select, insert on public.inbox_reads to authenticated;
+create policy reads_own on public.inbox_reads for select to authenticated using (person_id = public.me());
+create policy reads_add on public.inbox_reads for insert to authenticated with check (person_id = public.me());
+
 -- ───────────────────────── Guard rails (triggers) ─────────────────────────
 
 -- Department managers may only change a task's status.
@@ -373,6 +387,7 @@ begin
 end $$;
 
 revoke all on function public.nightly_cleanup() from public, anon, authenticated;
+grant execute on function public.nightly_cleanup() to service_role;
 
 -- Usage check for the nightly job: warns at 70% of the free limits (1 GB files, 500 MB database).
 create function public.usage_report() returns table (db_bytes bigint, storage_bytes bigint)

@@ -6,15 +6,15 @@
 // update() so typing isn't wiped by a live update.
 
 import { store } from './store.js';
-import { esc, toast } from './ui.js';
+import { esc, toast, navBadge } from './ui.js';
 
 const root = document.getElementById('app');
 const ROUTES = {
-  my: { view: 'mytasks' }, board: { view: 'board' }, list: { view: 'list' }, task: { view: 'task' },
+  inbox: { view: 'inbox', need: 'assign' }, my: { view: 'mytasks' }, board: { view: 'board' }, list: { view: 'list' }, task: { view: 'task' },
   add: { view: 'add', need: 'assign' }, share: { view: 'share', need: 'assign' }, people: { view: 'people', need: 'admin' },
   welcome: { view: 'welcome' }
 };
-const home = () => (store.me?.role === 'dept_manager' ? '#/my' : '#/board');
+const home = () => (store.me?.role === 'dept_manager' ? '#/my' : '#/inbox');
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -28,7 +28,7 @@ async function route() {
   const mod = await import(`./views/${r.view}.js`);
   root.onclick = root.oninput = root.onchange = root.onsubmit = null; // previous screen's handlers
   current = { name, view: mod.default, params };
-  if (['my', 'board', 'list'].includes(name)) sessionStorage.setItem('st-back', location.hash);
+  if (['inbox', 'my', 'board', 'list'].includes(name)) sessionStorage.setItem('st-back', location.hash);
   window.scrollTo(0, 0);
   draw(true);
 }
@@ -43,6 +43,7 @@ function draw(full) {
     console.error(e);
     root.innerHTML = `<div class="screen pad"><h1 class="h1">Something went wrong</h1><p class="muted">${esc(e.message)}</p><a class="btn btn-primary" href="${home()}">Go back</a></div>`;
   }
+  navBadge(store.unreadCount());
   offlineBanner();
 }
 
