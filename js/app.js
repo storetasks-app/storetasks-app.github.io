@@ -26,7 +26,9 @@ async function route() {
   const r = ROUTES[name];
   if (!r || (r.need && !store.can[r.need])) { location.replace(home()); return; }
   const mod = await import(`./views/${r.view}.js`);
+  root.onclick = root.oninput = root.onchange = root.onsubmit = null; // previous screen's handlers
   current = { name, view: mod.default, params };
+  if (['my', 'board', 'list'].includes(name)) sessionStorage.setItem('st-back', location.hash);
   window.scrollTo(0, 0);
   draw(true);
 }

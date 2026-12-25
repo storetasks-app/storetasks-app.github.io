@@ -1,6 +1,6 @@
 // Task detail: #/task/<id>. Status, the ask, team updates, owner actions and history.
 import * as media from '../media.js';
-import { esc, initials, deptPill, deptColors, STATUS, fmtDue, dueBucket, fmtWhen, toast, sheet, go, backLink, shareText, icon, ICONS, actionMenu } from '../ui.js';
+import { esc, initials, deptPill, deptColors, STATUS, fmtDue, dueBucket, fmtWhen, toast, sheet, go, backLink, backToList, shareText, icon, ICONS, actionMenu } from '../ui.js';
 import { APP_URL, LIMITS, ROLE_LABEL } from '../config.js';
 
 let R = null; // screen root
@@ -68,9 +68,17 @@ function hydrate() {
 
 // ---------- top and status ----------
 function headHtml(t) {
-  const back = C.role === 'dept_manager' ? backLink('#/my', 'My tasks') : backLink('#/board', 'Board');
-  const more = C.store.can.assign ? `<button class="icon-btn" data-act="menu" aria-label="More actions">${icon(ICONS.more, 22)}</button>` : '';
-  return `<div class="row">${back}<span class="spacer"></span>${more}</div>`;
+  const { can } = C.store;
+  const text = can.assign ? `<button class="icon-btn" data-act="text" aria-label="Text it to the owner">${icon(ICONS.phone, 22)}</button>` : '';
+  const trash = can.admin ? `<button class="icon-btn t-trash" data-act="delete" aria-label="Delete task">${icon(ICONS.trash, 22)}</button>` : '';
+  return `<div class="row">${backToList(C.role)}<span class="spacer"></span>${text}${trash}</div>`;
+}
+
+// Reassign, due date and the ask: visible for the store manager and leaders.
+function actionsHtml() {
+  if (!C.store.can.assign) return '';
+  const b = (act, ic, label) => `<button class="btn t-act" data-act="${act}">${icon(ic, 18)}${label}</button>`;
+  return `<div class="t-actions">${b('reassign', ICONS.person, 'Reassign')}${b('due', ICONS.clock, 'Due date')}${b('edit-ask', ICONS.note, 'Edit ask')}</div>`;
 }
 
 function titleHtml(t) {
@@ -156,20 +164,6 @@ function updatesHtml(t) {
 }
 
 // ---------- menus ----------
-function pageMenu() {
-  const { can } = C.store, owner = C.store.person(task().owner_id);
-  const items = [
-    { label: `Text it to ${firstName(owner) || 'the owner'}`, icon: ICONS.phone, onClick: textIt },
-    { label: 'Reassign', icon: ICONS.person, onClick: reassignSheet },
-    { label: 'Change due date', icon: ICONS.clock, onClick: dueSheet },
-    { label: 'Add photo to the ask', icon: ICONS.camera, onClick: () => addPhoto(true) },
-    { label: 'Add voice note to the ask', icon: ICONS.mic, onClick: () => voiceSheet(true) },
-    { label: 'Edit the ask', icon: ICONS.note, onClick: () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); } }
-  ];
-  if (can.admin) items.push({ label: 'Delete task', icon: ICONS.trash, red: true, onClick: deleteTask });
-  actionMenu(items);
-}
-
 function itemMenu(id) {
   const u = C.store.updatesFor(task().id).find((x) => String(x.id) === String(id));
   if (!u) return;
@@ -236,7 +230,7 @@ async function loadHistory(id) {
 }
 
 // ---------- page ----------
-const notFound = () => `<div class="screen pad stack">${backLink(C.role === 'dept_manager' ? '#/my' : '#/board', C.role === 'dept_manager' ? 'My tasks' : 'Board')}
+const notFound = () => `<div class="screen pad stack">${backToList(C.role)}
   <h1 class="h2">Task not found</h1>
   <p class="lead">This task isn't here anymore. Done tasks are cleared the day after they're finished, and deleted tasks go to the store manager's Recently deleted.</p></div>`;
 
@@ -246,7 +240,7 @@ function historyHtml() {
 }
 
 function pageHtml(t) {
-  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${historyHtml()}</div></div>`;
+  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${actionsHtml()}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${historyHtml()}</div></div>`;
 }
 
 // ---------- actions ----------
@@ -415,7 +409,8 @@ function onClick(e) {
     'upd-cancel': () => { S.editUpd = null; draw(); },
     view: () => viewPhoto(path),
     photo: () => addPhoto(false), voice: () => voiceSheet(false), note: noteSheet,
-    menu: pageMenu, 'item-menu': () => itemMenu(id), hist: () => { S.histOpen = !S.histOpen; draw(); }
+    text: textIt, delete: deleteTask, reassign: reassignSheet, due: dueSheet,
+    'edit-ask': () => { S.editAsk = true; draw(); R.querySelector('[data-ask-edit]')?.focus(); }, 'item-menu': () => itemMenu(id), hist: () => { S.histOpen = !S.histOpen; draw(); }
   };
   table[act]?.();
 }

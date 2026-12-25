@@ -5,7 +5,6 @@ import { esc, deptColors, fmtDueShort, dueBucket, bottomNav, icon, ICONS, toast,
 const BOARD_ICON = 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z';
 const LIST_ICON = 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01';
 const PLUS_ICON = 'M12 5v14M5 12h14';
-const MIC_ICON = 'M9 3h6v11H9zM5 11a7 7 0 0014 0M12 18v3';
 
 // Filter state lives here so it survives re-renders. dept: '' = all, 'none' = no department.
 const filters = { due: 'week', dept: '' };
@@ -22,7 +21,7 @@ export function topBar(store, title, active) {
   const share = store.can.assign
     ? `<a class="icon-btn" href="#/share" aria-label="Share this view">${icon(ICONS.share, 22)}</a>` : '';
   const quick = store.can.assign
-    ? `<a class="quick-box" href="#/add">${icon(PLUS_ICON, 20)}<span class="spacer">Type or say a task…</span>${icon(MIC_ICON, 20)}</a>` : '';
+    ? `<form class="quick-box" data-quick>${icon(PLUS_ICON, 20)}<input name="q" class="quick-input" placeholder="Type or dictate a task…" enterkeyhint="go" autocomplete="off" aria-label="New task"></form>` : '';
   const seg = (on, href, label, d) => `<a href="${href}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${icon(d, 16)}${label}</a>`;
   return `<div class="row bd-title"><h1 class="h1">${title}</h1><span class="spacer"></span>${share}</div>
     <div class="seg">${seg(active === 'board', '#/board', 'Board', BOARD_ICON)}${seg(active === 'list', '#/list', 'List', LIST_ICON)}</div>
@@ -30,6 +29,17 @@ export function topBar(store, title, active) {
 }
 
 // One scrolling row: the due chips, then the department as a chip-shaped dropdown.
+// Quick add: the keyboard (and its own mic) opens right in the box; Go opens New task filled in.
+export function bindQuick(root) {
+  root.onsubmit = (e) => {
+    if (!e.target.matches('[data-quick]')) return;
+    e.preventDefault();
+    const v = e.target.q.value.trim();
+    if (v) sessionStorage.setItem('st-quick', v);
+    location.hash = '#/add';
+  };
+}
+
 export function filterRow(store, options, due, dept) {
   const chips = options.map(([k, label]) =>
     `<button class="chip ${k === due ? 'on' : ''}" data-due="${k}">${label}</button>`).join('');
@@ -133,6 +143,7 @@ async function enableDrag(root, store) {
 }
 
 function bind(root, ctx) {
+  bindQuick(root);
   root.onclick = (e) => {
     const c = e.target.closest('[data-due]');
     if (c) { filters.due = c.dataset.due; drawLanes(root, ctx); }

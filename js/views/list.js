@@ -1,6 +1,6 @@
 // "Tasks" list: the same tasks as the Board, grouped by when they're due.
 import { esc, initials, deptColors, statusPill, fmtDue, dueBucket, bottomNav } from '../ui.js';
-import { topBar, filterRow, sameDept } from './board.js';
+import { topBar, filterRow, sameDept, bindQuick } from './board.js';
 
 // Filter state lives here so it survives re-renders.
 const filters = { status: 'all', due: 'all', dept: '' };
@@ -64,6 +64,7 @@ function paint(root, ctx) {
 }
 
 function bind(root, ctx) {
+  bindQuick(root);
   root.onclick = (e) => {
     const s = e.target.closest('[data-status]');
     const c = e.target.closest('[data-due]');
@@ -79,5 +80,6 @@ function bind(root, ctx) {
 
 export default {
   render(root, ctx) { bind(root, ctx); draw(root, ctx); },
-  update(root, ctx) { draw(root, ctx); }
+  // Don't redraw while someone is typing in the quick-add box.
+  update(root, ctx) { if (!root.querySelector('.quick-input')?.value) draw(root, ctx); }
 };

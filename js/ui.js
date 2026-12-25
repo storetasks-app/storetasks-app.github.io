@@ -144,6 +144,13 @@ export function bottomNav(role, current) {
 export const backLink = (href = '#/board', label = 'Board') =>
   `<a class="back" href="${href}">${icon('M15 6l-6 6 6 6', 20)}${esc(label)}</a>`;
 
+// Back link to the list screen you came from (My tasks, Board or Tasks list).
+export function backToList(role) {
+  const href = sessionStorage.getItem('st-back') || (role === 'dept_manager' ? '#/my' : '#/board');
+  const label = { my: 'My tasks', board: 'Board', list: 'Tasks' }[href.split('/')[1]] || 'Back';
+  return backLink(href, label);
+}
+
 // Share text through the phone's share menu, falling back to the texting app.
 export async function shareText(text) {
   if (navigator.share) { try { await navigator.share({ text }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }

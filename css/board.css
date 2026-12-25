@@ -51,3 +51,11 @@
 .mt-extras { font-size: 12px; color: var(--muted); }
 .mt-card .row { flex-wrap: wrap; }
 .mt-empty { text-align: center; color: var(--muted); padding: 24px; }
+
+/* My tasks: the whole card opens the task */
+.mt-card[data-open] { cursor: pointer; }
+.mt-card[data-open]:active { background: #F7F8FA; }
+
+/* quick add: a real text box (keyboard mic works for dictation) */
+.quick-input { flex-grow: 1; min-width: 0; border: none; background: transparent; font-size: 16px; min-height: 44px; outline: none; color: var(--text); }
+.quick-box:focus-within { box-shadow: 0 0 0 2px var(--blue); }

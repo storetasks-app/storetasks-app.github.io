@@ -27,7 +27,7 @@ function buttons(t) {
 function card(store, t) {
   const late = dueBucket(t) === 'o';
   const extra = extras(store, t.id);
-  return `<div class="card mt-card">
+  return `<div class="card mt-card" data-open="${esc(t.id)}">
     <a class="mt-link" href="#/task/${esc(t.id)}">
       <span class="mt-title">${esc(t.title)}</span>
       <span class="mt-due ${late ? 'late' : ''}">${esc(fmtDue(t))}</span>
@@ -65,7 +65,11 @@ function draw(root, ctx) {
 
 async function onClick(store, e) {
   const b = e.target.closest('[data-set]');
-  if (!b) return;
+  if (!b) {
+    const c = e.target.closest('[data-open]');
+    if (c && !e.target.closest('a, button')) location.hash = `#/task/${c.dataset.open}`;
+    return;
+  }
   try { await store.setStatus(b.dataset.id, b.dataset.set); } catch (err) { toast(err.message); }
 }
 

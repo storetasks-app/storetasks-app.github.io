@@ -36,3 +36,13 @@ img.t-missing { visibility: hidden; }
 
 .t-timer { font-family: var(--font-head); font-weight: 700; font-size: 44px; text-align: center; }
 .t-countdown { min-height: 22px; text-align: center; font-weight: 700; color: var(--red); }
+
+/* visible actions under the title (store manager and leaders) */
+.t-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.t-act { min-height: 40px; padding: 0 8px; font-size: 14px; gap: 6px; }
+.t-trash { color: var(--red); }
+
+/* status colors: To do white, In progress light yellow, Done green */
+.seg > [data-s="todo"].on { background: #fff; color: var(--text); }
+.seg > [data-s="doing"].on { background: #FFF1BF; color: #6B4E00; }
+.seg > [data-s="done"].on { background: #D9F0CF; color: #24511A; }

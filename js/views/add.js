@@ -118,16 +118,16 @@ export default {
       }
     };
 
-    root.addEventListener('click', (e) => {
+    root.onclick = (e) => {
       const ex = e.target.closest('[data-ex]');
       if (ex) { $('#add-text').value = exs[+ex.dataset.ex]; fill(); }
       else if (e.target.closest('#add-dept-link')) { $('#w-dept').hidden = false; e.target.closest('#add-dept-link').hidden = true; }
       else if (e.target.closest('#add-run')) fill();
       else if (e.target.closest('#add-save-text')) save(true);
       else if (e.target.closest('#add-save')) save(false);
-    });
-    root.addEventListener('input', (e) => { if (e.target.id !== 'f-title' && e.target.id !== 'f-ask' && e.target.id !== 'add-text') refresh(); });
-    root.addEventListener('change', (e) => {
+    };
+    root.oninput = (e) => { if (e.target.id !== 'f-title' && e.target.id !== 'f-ask' && e.target.id !== 'add-text') refresh(); };
+    root.onchange = (e) => {
       if (e.target.id === 'f-owner') {
         state.fromDept = false;
         const p = store.person(e.target.value);
@@ -135,7 +135,10 @@ export default {
       }
       if (e.target.id === 'f-dept') state.fromDept = false;
       if (e.target.closest('#add-result')) refresh();
-    });
+    };
+    // Text typed or dictated into the quick-add box on the Board or List arrives here.
+    const quick = sessionStorage.getItem('st-quick');
+    if (quick) { sessionStorage.removeItem('st-quick'); $('#add-text').value = quick; fill(); }
   },
   // Live updates must not wipe what someone is typing.
   update() {}
