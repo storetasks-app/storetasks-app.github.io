@@ -77,7 +77,7 @@ Routes: `#/my`, `#/board` (optional `#/board/<departmentId>` preselects that dep
 ## Media API (`js/media.js`)
 
 - `pickPhotos()` → `File[]`: opens the camera or photo library, several photos allowed (`[]` if cancelled). `pickPhoto()` → `File | null` for one
-  - Not used on the task screen: iPhone Safari won't open a picker started from code. The Photo button there is a `<label>` around a real `<input type=file>` (`data-photo-input`), so the tap opens it directly. Use the same pattern for any new photo button.
+  - Not used on the task screen. iPhone Safari won't open a picker started from code, and ignored taps passed through a `<label>`. The Photo button there has an invisible `<input type=file>` (`data-photo-input`) laid over the whole button, so the finger lands on it. Its handler is attached to the input itself, not delegated, so photos still arrive if the screen redraws. It reads files on `input` or `change`, whichever comes first; Safari's private tab needed this. The screen also doesn't redraw while the library is open (`S.pickingAt`). Use the same pattern for any new photo button.
 - `uploadPhoto(taskId, file)` → `{ media_path, thumb_path }`: shrinks to about 1600px JPEG (~300 KB) plus a 320px thumbnail (~30 KB), then uploads both
 - `startVoice({ onTick })` → `Promise<Recorder>`
   - `onTick(elapsedSec, remainingSec)` is called every second

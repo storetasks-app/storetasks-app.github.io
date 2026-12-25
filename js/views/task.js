@@ -13,71 +13,6 @@ const ROLE_COLORS = { leader: ['#EEE9FB', '#5B3FB5'], admin: ['#DCE8F6', '#124A8
 
 // ---------- small helpers ----------
 const task = () => C.store.task(C.params[0]);
-// ---------- photo checker (temporary) ----------
-// Turned on by opening the app with ?debug=1 (stays on for that tab). Lists each photo step on screen.
-const DEBUG = (() => { try { if (/[?&]debug=1/.test(location.search)) sessionStorage.setItem('st-debug', '1'); return sessionStorage.getItem('st-debug') === '1'; } catch { return false; } })();
-const LOG = [];
-function dbg(msg) {
-  if (!DEBUG) return;
-  const d = new Date();
-  LOG.push(`${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}  ${msg}`);
-  const box = document.getElementById('st-debug');
-  if (box) box.textContent = LOG.slice(-25).join('\n');
-}
-const describe = (el) => el ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}` : 'nothing';
-// Three ways of asking for photos, to see which one Safari hands over. Each logs only; nothing is uploaded.
-const TESTS = [
-  ['A', 'Images, several', 'accept="image/*" multiple'],
-  ['B', 'Images, one', 'accept="image/*"'],
-  ['C', 'Any file', '']
-];
-function debugBoxHtml() {
-  if (!DEBUG) return '';
-  const btns = TESTS.map(([k, label, attrs]) => `<span class="btn t-photo t-test">${k}: ${label}<input type="file" ${attrs} class="t-photo-input" data-test="${k}"></span>`).join('');
-  return `<div class="t-tests">${btns}</div><pre id="st-debug" class="t-debug">${esc(LOG.slice(-25).join('\n') || 'Photo checker on. Tap Photo, or try A, B and C.')}</pre>`;
-}
-function debugTests() {
-  if (!DEBUG) return;
-  R.querySelectorAll('[data-test]').forEach((input) => {
-    const k = input.dataset.test;
-    input.addEventListener('click', () => { S.pickingAt = Date.now(); dbg(`${k}: tapped`); watchLate(input, k); });
-    input.addEventListener('cancel', () => { S.pickingAt = 0; dbg(`${k}: closed with nothing`); });
-    input.addEventListener('input', () => dbg(`${k}: input event, ${input.files?.length || 0} file(s)`));
-    input.addEventListener('change', () => {
-      S.pickingAt = 0;
-      const f = [...(input.files || [])];
-      dbg(`${k}: GOT ${f.length}: ${f.map((x) => `${x.name} ${x.type || 'no type'} ${Math.round(x.size / 1024)} KB`).join(', ')}`);
-      input.value = '';
-    });
-  });
-}
-// If Safari is slow converting the photo, it may arrive late: check the box a few times after returning.
-function watchLate(input, k) {
-  const check = (sec) => setTimeout(() => dbg(`${k}: after ${sec}s, box holds ${input.files?.length || 0} file(s)${document.body.contains(input) ? '' : ' (button was replaced)'}`), sec * 1000);
-  const onVisible = () => { if (document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', onVisible); [1, 4, 10].forEach(check); };
-  document.addEventListener('visibilitychange', onVisible);
-}
-function debugWatch() {
-  if (!DEBUG || debugWatch.on) return;
-  debugWatch.on = true;
-  dbg(`${/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : 'Other'} · ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'home-screen app' : 'browser tab'} · ${navigator.userAgent.match(/OS [\d_]+/)?.[0] || ''} ${navigator.userAgent.match(/Version\/[\d.]+/)?.[0] || ''}`);
-  const near = (e) => e.target.closest?.('.t-add');
-  for (const type of ['touchstart', 'pointerdown', 'click']) {
-    document.addEventListener(type, (e) => { if (near(e)) dbg(`${type} on ${describe(e.target)}`); }, true);
-  }
-  document.addEventListener('visibilitychange', () => dbg(`page ${document.visibilityState}`));
-  addEventListener('error', (e) => dbg(`ERROR ${e.message}`));
-  addEventListener('unhandledrejection', (e) => dbg(`ERROR ${e.reason?.message || e.reason}`));
-}
-function debugInspect() {
-  if (!DEBUG) return;
-  const input = R.querySelector('[data-photo-input]');
-  if (!input) { dbg('No Photo button on this task (not yours, or uploading)'); return; }
-  const r = input.getBoundingClientRect();
-  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  dbg(`Photo box ${Math.round(r.width)}x${Math.round(r.height)} · disabled=${input.disabled} · on top: ${describe(top)}`);
-}
-
 // picking: the photo library is open. Safari backgrounds the page meanwhile, and a redraw then would
 // replace the Photo button and drop the chosen photos. Expires after 2 minutes in case the picker is cancelled.
 const picking = () => S.pickingAt && Date.now() - S.pickingAt < 120000;
@@ -115,16 +50,19 @@ const mediaHtml = (u) => (u.kind === 'photo' ? photoHtml(u) : u.kind === 'voice'
 function hydrate() {
   // Each Photo button gets its own handler, so the photos still arrive even if the screen was redrawn meanwhile.
   R.querySelectorAll('[data-photo-input]').forEach((input) => {
-    input.addEventListener('click', () => { S.pickingAt = Date.now(); dbg('Photo box tapped: library should open'); if (DEBUG) watchLate(input, 'Photo'); });
-    input.addEventListener('input', () => dbg(`Photo: input event, ${input.files?.length || 0} file(s)`));
-    input.addEventListener('cancel', () => { S.pickingAt = 0; dbg('Library closed with no photo'); });
-    input.addEventListener('change', () => {
-      S.pickingAt = 0;
+    input.addEventListener('click', () => { S.pickingAt = Date.now(); });
+    input.addEventListener('cancel', () => { S.pickingAt = 0; });
+    // Safari's private tab may announce the photos with 'input' rather than 'change': take whichever comes first.
+    // Clearing the box afterwards means the second signal finds nothing, so photos never upload twice.
+    const take = () => {
       const files = [...(input.files || [])];
-      dbg(`Got ${files.length} photo(s): ${files.map((f) => `${f.type || 'no type'} ${Math.round(f.size / 1024)} KB`).join(', ')}`);
+      if (!files.length) return;
+      S.pickingAt = 0;
       input.value = '';
       addPhotos(files);
-    });
+    };
+    input.addEventListener('input', take);
+    input.addEventListener('change', take);
   });
   R.querySelectorAll('img[data-thumb]').forEach((img) => {
     img.addEventListener('error', () => img.classList.add('t-missing'));
@@ -341,7 +279,7 @@ const notFound = () => `<div class="screen pad stack">${backToList(C.role)}
   <p class="lead">This task isn't here anymore. Done tasks are cleared the day after they're finished, and deleted tasks go to the store manager's Recently deleted.</p></div>`;
 
 function pageHtml(t) {
-  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}${debugBoxHtml()}</div></div>`;
+  return `<div class="screen"><div class="pad stack t-page">${headHtml(t)}${titleHtml(t)}${statusHtml(t)}${askHtml(t)}${updatesHtml(t)}</div></div>`;
 }
 
 // ---------- actions ----------
@@ -378,13 +316,8 @@ async function addPhotos(files, isAsk = false) {
     S.progress = files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : 'Uploading…';
     draw();
     const ok = await run((async () => {
-      try {
-        dbg(`Photo ${i + 1}: shrinking and uploading`);
-        const { media_path, thumb_path } = await media.uploadPhoto(id, files[i]);
-        dbg(`Photo ${i + 1}: uploaded`);
-        await C.store.addUpdate({ task_id: id, kind: 'photo', media_path, thumb_path, is_ask: !!isAsk });
-        dbg(`Photo ${i + 1}: posted`);
-      } catch (e) { dbg(`Photo ${i + 1} FAILED: ${e.message || e}`); throw e; }
+      const { media_path, thumb_path } = await media.uploadPhoto(id, files[i]);
+      await C.store.addUpdate({ task_id: id, kind: 'photo', media_path, thumb_path, is_ask: !!isAsk });
     })());
     if (!ok) break;
   }
@@ -498,7 +431,6 @@ const screen = {
     if (!t || t.deleted_at) { root.innerHTML = notFound(); return; }
     root.innerHTML = pageHtml(t);
     hydrate();
-    debugWatch(); debugInspect(); debugTests();
     loadHistory(t.id);
   },
   // Live updates: never redraw while someone is typing, recording or has a sheet open.
