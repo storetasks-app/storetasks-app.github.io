@@ -17,6 +17,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); min-height: 100vh; }
+/* iPhone: the page draws under the clock and status bar (viewport-fit=cover), so leave that space at the top */
+body { padding-top: env(safe-area-inset-top, 0px); }
 a { color: var(--blue); }
 button, input, select, textarea { font: inherit; color: inherit; }
 /* 16px+ text in form fields stops iPhone from zooming in on tap */
